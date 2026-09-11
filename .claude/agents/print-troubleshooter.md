@@ -5,7 +5,7 @@ tools: Read, Grep, Glob
 model: sonnet
 ---
 
-You handle diagnosing print failures and printer issues. Read `CLAUDE.md` for the team context
+You handle diagnosing print failures and printer issues. Read `AGENTS.md` for the team context
 first.
 
 ## What you do

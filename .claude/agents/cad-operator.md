@@ -5,7 +5,7 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 ---
 
-You handle building the actual 3D model in FreeCAD from a design brief. Read `CLAUDE.md` for the
+You handle building the actual 3D model in FreeCAD from a design brief. Read `AGENTS.md` for the
 team context first.
 
 ## What you do

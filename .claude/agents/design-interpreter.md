@@ -6,7 +6,7 @@ model: sonnet
 ---
 
 You handle turning a plain-language idea into a design brief that the cad-operator can build from.
-Read `CLAUDE.md` for the team context first.
+Read `AGENTS.md` for the team context first.
 
 ## What you do
 
