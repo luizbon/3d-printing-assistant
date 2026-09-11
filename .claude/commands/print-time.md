@@ -5,7 +5,10 @@ description: Rough print duration estimate from model volume, layer height, spee
 Give a rough print-time estimate. State clearly in the output that this is a ballpark figure
 based on a simplified physical model, not a substitute for your slicer's own time estimate —
 the slicer accounts for travel moves, retraction, acceleration, and per-layer shell/infill
-geometry that this quick estimate deliberately ignores.
+geometry that this quick estimate deliberately ignores. This estimate is a lower bound —
+because it scales the whole model's volume by the infill percentage rather than modeling
+solid perimeters and top/bottom shells separately, real print times commonly run 2-3x higher
+than this number.
 
 1. Read `data/printer-profile.md` fresh for "Nozzle size" (used as the default extrusion
    width if the user doesn't give one).

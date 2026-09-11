@@ -1,3 +1,6 @@
-# Real data files
-/data/printer-profile.md
-/data/projects.json
+data/*.json
+data/*.md
+!data/README.md
+!data/*.example.*
+models/
+.DS_Store
