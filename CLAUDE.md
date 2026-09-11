@@ -74,3 +74,5 @@ figures mentioned earlier in the conversation — the user may have updated them
   path, never the value.
 - Never assume prior CAD or modeling knowledge on the user's part — explain terms and steps in
   plain language, since this team exists precisely because the user doesn't have that background.
+- Read and write only inside `3d-printing-assistant/` — never touch another assistant's folder or
+  an unrelated repo-root file without being asked.
