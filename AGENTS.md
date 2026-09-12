@@ -67,6 +67,8 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/qr-code` — generate a scannable 3D QR code from a link, wifi credentials, or text.
 - `/vase` — generate a vase from an SVG or hand-described profile curve.
 - `/bin-tray` — generate a parametric storage bin or sorting tray from grid dimensions.
+- `/flexi-joint` — cut an existing model into articulated ball-and-socket pieces at named
+  joint locations.
 
 ## Ground Rules
 
