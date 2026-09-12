@@ -71,6 +71,9 @@ figures mentioned earlier in the conversation — the user may have updated them
   joint locations.
 - `/puzzle` — cut an existing model into a stack of horizontal puzzle layers with a small
   clearance between pieces.
+- `/text` — generate standalone extruded 3D text (free-form font, size, depth).
+- `/name-sign` — generate a multi-color inlay name sign (separate bodies per color for the ACE
+  unit).
 
 ## Ground Rules
 
