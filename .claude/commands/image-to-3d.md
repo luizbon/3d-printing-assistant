@@ -37,5 +37,9 @@ Turn a photo into a printable 3D model — locally, so the image never leaves yo
 6. Report back in plain language what was built, the scale used (and why, if defaulted), what
    was changed, and where the files live. Say plainly that single-image reconstruction
    infers the back of the object — it is an approximation, not a photogrammetric scan — so
-   expect it to look right from the photographed angle and rougher elsewhere. Suggest print-prep
-   next.
+   expect it to look right from the photographed angle and rougher elsewhere. Then give the
+   quality expectation: single-image→3D works well for objects with real 3D volume (figurines,
+   mugs, shoes, toys) photographed at a 3/4 angle (front + some side), and produces flat,
+   low-quality blobs for wide/flat objects (signs, thin shapes) or dead-on photos. If the
+   source looks wide/flat, say so BEFORE running and recommend a 3/4-view photo or a more
+   volumetric subject instead. Suggest print-prep next.
