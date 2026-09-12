@@ -69,6 +69,8 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/bin-tray` — generate a parametric storage bin or sorting tray from grid dimensions.
 - `/flexi-joint` — cut an existing model into articulated ball-and-socket pieces at named
   joint locations.
+- `/puzzle` — cut an existing model into a stack of horizontal puzzle layers with a small
+  clearance between pieces.
 
 ## Ground Rules
 
