@@ -3,4 +3,6 @@ data/*.md
 !data/README.md
 !data/*.example.*
 models/
+__pycache__/
+*.pyc
 .DS_Store
