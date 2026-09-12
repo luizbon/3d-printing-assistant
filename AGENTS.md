@@ -62,6 +62,11 @@ figures mentioned earlier in the conversation — the user may have updated them
   filament.
 - `/filament-calc` — spool-remaining estimate, filament length↔weight conversion, and
   shrinkage compensation for CAD dimensions.
+- `/lithophane` — turn a photo into a printable grayscale relief panel (flat or lamp-shade).
+- `/name-plate` — generate a text nameplate or sign, with optional mounting holes.
+- `/qr-code` — generate a scannable 3D QR code from a link, wifi credentials, or text.
+- `/vase` — generate a vase from an SVG or hand-described profile curve.
+- `/bin-tray` — generate a parametric storage bin or sorting tray from grid dimensions.
 
 ## Ground Rules
 
