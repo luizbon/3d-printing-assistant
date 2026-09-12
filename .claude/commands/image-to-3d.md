@@ -29,16 +29,21 @@ Turn a photo into a printable 3D model — locally, so the image never leaves yo
    faces, leaving the STL non-watertight; see `scripts/repair_mesh.py`'s docstring):
    `models/triposr/venv/bin/python scripts/repair_mesh.py <raw mesh> --output <out.stl>
    --target-longest <mm> --orientation <flat|standing|relief>`
+
+6. Simplify the repaired mesh to a print-friendly density (TripoSR output is ~10× denser than
+   a 0.4mm nozzle can reproduce; simplification cuts ~80% of faces with no visible detail loss):
+   `models/triposr/venv/bin/python scripts/simplify_mesh.py <repaired stl> --output <final.stl>
+   --max-deviation-mm 0.2`
    Then dispatch the cad-operator agent to save a `.FCStd` (using `Part.Shape().makeShapeFromMesh
    (mesh.Topology, tol)` and `transformShape` — see the FreeCAD 1.1 API notes in
-   `cad-operator.md`) as the editable source, with the repaired STL as the printable output.
+   `cad-operator.md`) as the editable source, with the simplified STL as the printable output.
    Update the `data/projects.json` entry with the resulting paths and `status: "ready_to_slice"`.
 
-6. Report back in plain language what was built, the scale used (and why, if defaulted), what
-   was changed, and where the files live. Say plainly that single-image reconstruction
-   infers the back of the object — it is an approximation, not a photogrammetric scan — so
-   expect it to look right from the photographed angle and rougher elsewhere. Then give the
-   quality expectation: single-image→3D works well for objects with real 3D volume (figurines,
+7. Report back in plain language what was built, the scale used (and why, if defaulted), what
+   was changed (repair + simplification), and where the files live. Say plainly that single-image
+   reconstruction infers the back of the object — it is an approximation, not a photogrammetric
+   scan — so expect it to look right from the photographed angle and rougher elsewhere. Then give
+   the quality expectation: single-image→3D works well for objects with real 3D volume (figurines,
    mugs, shoes, toys) photographed at a 3/4 angle (front + some side), and produces flat,
    low-quality blobs for wide/flat objects (signs, thin shapes) or dead-on photos. If the
    source looks wide/flat, say so BEFORE running and recommend a 3/4-view photo or a more

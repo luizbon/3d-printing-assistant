@@ -46,15 +46,18 @@ def main():
     )
 
     # --- repair (trimesh 5.x API) -----------------------------------------
-    # Drop degenerate (near-zero-area) faces — the very faces FreeCAD's
-    # round-trip silently discards, breaking watertightness.
-    if hasattr(mesh, "nondegenerate_faces"):
-        mesh.update_faces(mesh.nondegenerate_faces())
-    # Drop duplicate faces (same vertex triple).
-    if hasattr(mesh, "unique_faces"):
-        mesh.update_faces(mesh.unique_faces())
-    mesh.remove_infinite_values()
+    # TripoSR's marching-cubes output is deeply non-manifold (edges shared by
+    # 3+ faces) and full of degenerate triangles. The only reliable path to a
+    # clean, decimatable mesh is a full process/weld + repair, not the
+    # per-feature methods below (which leave ~1.2M non-manifold edges).
+    mesh = trimesh.Trimesh(
+        vertices=mesh.vertices,
+        faces=mesh.faces,
+        process=True,  # weld verts, drop degenerates, fix winding
+        validate=True,
+    )
     mesh.merge_vertices()
+    mesh.remove_infinite_values()
     trimesh.repair.fix_normals(mesh)
     trimesh.repair.fill_holes(mesh)
     mesh.remove_unreferenced_vertices()
