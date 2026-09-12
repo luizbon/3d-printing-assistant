@@ -74,6 +74,7 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/text` — generate standalone extruded 3D text (free-form font, size, depth).
 - `/name-sign` — generate a multi-color inlay name sign (separate bodies per color for the ACE
   unit).
+- `/terrain` — generate a printable terrain relief from a heightmap image or parameters.
 
 ## Ground Rules
 
