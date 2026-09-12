@@ -24,14 +24,18 @@ Turn a photo into a printable 3D model — locally, so the image never leaves yo
    `models/triposr/venv/bin/python scripts/triposr.py <photo> --output-dir <dir> --device mps`
    This produces a raw mesh (an open, single-sided reconstruction — not yet printable).
 
-5. Dispatch the cad-operator agent with the raw mesh path and the finalized brief to:
-   - Scale the mesh to the target physical size.
-   - Close/solidify the open bottom and orient for printing per the orientation hint.
-   - Export a clean, watertight STL and save a `.FCStd` file.
+5. Repair + scale + orient the raw mesh into a watertight STL — do NOT use FreeCAD's Part
+   workbench for this step (its mesh→shape→mesh round-trip silently drops TripoSR's degenerate
+   faces, leaving the STL non-watertight; see `scripts/repair_mesh.py`'s docstring):
+   `models/triposr/venv/bin/python scripts/repair_mesh.py <raw mesh> --output <out.stl>
+   --target-longest <mm> --orientation <flat|standing|relief>`
+   Then dispatch the cad-operator agent to save a `.FCStd` (using `Part.Shape().makeShapeFromMesh
+   (mesh.Topology, tol)` and `transformShape` — see the FreeCAD 1.1 API notes in
+   `cad-operator.md`) as the editable source, with the repaired STL as the printable output.
    Update the `data/projects.json` entry with the resulting paths and `status: "ready_to_slice"`.
 
 6. Report back in plain language what was built, the scale used (and why, if defaulted), what
-   cad-operator changed, and where the files live. Say plainly that single-image reconstruction
+   was changed, and where the files live. Say plainly that single-image reconstruction
    infers the back of the object — it is an approximation, not a photogrammetric scan — so
    expect it to look right from the photographed angle and rougher elsewhere. Suggest print-prep
    next.
