@@ -75,6 +75,7 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/name-sign` — generate a multi-color inlay name sign (separate bodies per color for the ACE
   unit).
 - `/terrain` — generate a printable terrain relief from a heightmap image or parameters.
+- `/brick` — build a parametric LEGO-compatible snap-together brick.
 
 ## Ground Rules
 
