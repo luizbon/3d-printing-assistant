@@ -127,7 +127,10 @@ class Handler(BaseHTTPRequestHandler):
                 features = {"groups": []}
             self._json(200, features)
         elif path.startswith("/api/files/"):
-            rel = path[len("/api/files/"):]
+            # URL-decode the path segment (the UI sends encodeURIComponent,
+            # which escapes '/' as %2F).
+            from urllib.parse import unquote
+            rel = unquote(path[len("/api/files/"):])
             # The child reports repo-relative paths (e.g. models/foo.stl).
             # Resolve against the repo root, but keep everything inside it.
             candidate = (REPO_ROOT / rel).resolve()
