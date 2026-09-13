@@ -56,6 +56,14 @@
         <textarea id="extra" rows="2" placeholder="Anything else the model should know…"></textarea>
       </div>
       <div id="f-notes" class="notes" hidden></div>
+      <div class="field">
+        <label for="engine">Agent</label>
+        <select id="engine">
+          <option value="pi">pi (deepseek)</option>
+          <option value="claude">claude</option>
+          <option value="agy">agy</option>
+        </select>
+      </div>
       <button class="primary" id="run">Run</button>
       <div class="result" id="result" hidden>
         <h3>Result</h3>
@@ -85,7 +93,19 @@
     try {
       const r = await fetch('/api/status?token=' + token);
       const d = await r.json();
-      statusEl.textContent = d.running ? ('connected — ' + d.provider + '/' + d.model) : 'server down';
+      statusEl.textContent = d.running ? ('connected') : 'server down';
+      // populate the engine dropdown with availability
+      const sel = document.getElementById('engine');
+      const engines = d.engines || [];
+      sel.innerHTML = '';
+      engines.forEach(e => {
+        const o = document.createElement('option');
+        o.value = e.id;
+        o.textContent = e.label + (e.available ? '' : ' (not found)');
+        o.disabled = !e.available;
+        if (e.id === 'pi') o.selected = true;
+        sel.appendChild(o);
+      });
     } catch { statusEl.textContent = 'disconnected'; }
   }
 
@@ -170,6 +190,7 @@
     });
     const extra = document.getElementById('extra').value.trim();
     if (extra) params['extra_details'] = extra;
+    const engine = document.getElementById('engine').value || 'pi';
     runBtn.disabled = true;
     resultEl.hidden = false;
     summaryEl.textContent = 'working…';
@@ -179,7 +200,7 @@
       const r = await fetch('/api/run?token=' + token, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({feature: current.id, params})
+        body: JSON.stringify({feature: current.id, params, engine})
       });
       const d = await r.json();
       summaryEl.textContent = d.summary || '(no summary)';
