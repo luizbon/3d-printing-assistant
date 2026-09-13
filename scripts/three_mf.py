@@ -1,38 +1,34 @@
 #!/usr/bin/env python3
 """
-Write a colored 3MF file from a set of meshes, each with an assigned color.
+Write a colored 3MF file from a set of meshes, each with a material + color.
 
-STL is geometry-only (no color/material), which is why the multi-color
-features (painter, name-sign) previously emitted separate STLs + a sidecar
-palette.json. 3MF is the modern format that carries per-part color inside the
-file, so a slicer can load the parts with their colors directly.
+STL is geometry-only (no color/material). 3MF carries both. The 3MF Core spec
+represents a material as a <base name=... displaycolor="#RRGGBB"> entry inside a
+<basematerials> group; the `name` attribute is where we record the material type
+(e.g. "PLA", "PETG", "TPU"), and `displaycolor` is the preview color.
 
-This module writes a spec-correct 3MF archive (zip) by hand, using only the
-standard library. It does NOT use trimesh's 3MF exporter (which drops color).
+This module:
+  * exports write_3mf(meshes, output_path) — the shared writer every generator
+    uses. Each mesh entry is {"mesh": trimesh, "color": (r,g,b), "name": "PLA"}.
+  * has a CLI that converts one or more STL files (with --material/--color) into
+    a single 3MF — used by FreeCAD/agent-driven commands that produce STLs.
 
-How color is attached (3MF CORE spec, not the materials extension):
-  * A <basematerials> group holds one <base name=... displaycolor="#RRGGBB">
-    entry per color.
-  * Each <object> carries pid="<basematerials id>" and pindex="<index>" to
-    assign that material to the whole object.
-  * <build><item objectid="..."/> places each object.
+No third-party deps: zipfile + xml.etree only (trimesh's own 3MF exporter drops
+color, so we write the archive by hand).
 
-So a 2-part model with red + blue parts is:
-    <resources>
-      <object id="1" type="model" pid="1" pindex="0"><mesh>...</mesh></object>
-      <object id="2" type="model" pid="1" pindex="1"><mesh>...</mesh></object>
-      <basematerials id="1">
-        <base name="red"  displaycolor="#FF0000"/>
-        <base name="blue" displaycolor="#0000FF"/>
-      </basematerials>
-    </resources>
-    <build>
-      <item objectid="1"/>
-      <item objectid="2"/>
-    </build>
+Usage (as a library):
+    from three_mf import write_3mf
+    write_3mf([{"mesh": m, "color": (255,0,0), "name": "PLA"}], "out.3mf")
+
+Usage (as a CLI):
+    models/triposr/venv/bin/python scripts/three_mf.py out.3mf \
+        --stl part.stl --material PLA [--color 255,0,0] \
+        --stl other.stl --material PETG
 """
 
+import argparse
 import io
+import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -43,6 +39,17 @@ NS_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
 ET.register_namespace("", NS_MODEL)
 
 
+# Predefined preview colors per material (natural/commonly-associated hues),
+# used when a single-color command needs a sensible default. Overridable.
+MATERIAL_COLORS = {
+    "PLA": (245, 245, 240),   # natural / off-white
+    "PETG": (59, 130, 246),   # translucent blue
+    "TPU": (17, 17, 17),      # black
+    "ABS": (220, 220, 220),   # light grey
+    "NYLON": (200, 200, 200), # off-white
+}
+
+
 def _q(tag):
     return "{%s}%s" % (NS_MODEL, tag)
 
@@ -51,11 +58,30 @@ def _hex_color(rgb):
     return "#%02X%02X%02X" % tuple(int(c) for c in rgb)
 
 
+def parse_color(value):
+    """Parse 'r,g,b' (or '#RRGGBB' or a name) into an (r,g,b) tuple."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        value = value.strip()
+        if value.startswith("#") and len(value) == 7:
+            return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
+        if "," in value:
+            parts = value.split(",")
+            if len(parts) == 3:
+                return tuple(int(p) for p in parts)
+    if isinstance(value, (list, tuple)) and len(value) == 3:
+        return tuple(int(c) for c in value)
+    return None
+
+
 def write_3mf(meshes, output_path):
     """Write a colored 3MF.
 
-    meshes: list of dicts: {"mesh": trimesh.Trimesh, "color": (r, g, b)}.
-    Each mesh becomes one object; its whole surface gets the given color.
+    meshes: list of dicts:
+        {"mesh": trimesh.Trimesh, "color": (r,g,b), "name": "PLA"}
+    The `name` is the material type recorded in the file; `color` is its
+    display color. Each mesh becomes one object with its own material.
     """
     root = ET.Element(_q("model"))
     root.set("unit", "millimeter")
@@ -63,12 +89,12 @@ def write_3mf(meshes, output_path):
     resources = ET.SubElement(root, _q("resources"))
     build = ET.SubElement(root, _q("build"))
 
-    # One basematerials group with one <base> per color.
+    # One basematerials group with one <base> per entry.
     mat = ET.SubElement(resources, _q("basematerials"))
     mat.set("id", "1")
     for i, entry in enumerate(meshes):
         base = ET.SubElement(mat, _q("base"))
-        base.set("name", "color%d" % i)
+        base.set("name", entry.get("name") or ("material%d" % i))
         base.set("displaycolor", _hex_color(entry["color"]))
 
     # One object per mesh, referencing basematerials[1] index i.
@@ -79,7 +105,7 @@ def write_3mf(meshes, output_path):
         obj = ET.SubElement(resources, _q("object"))
         obj.set("id", str(oid))
         obj.set("type", "model")
-        obj.set("pid", "1")       # reference the basematerials group
+        obj.set("pid", "1")        # reference the basematerials group
         obj.set("pindex", str(i))  # which <base> entry
 
         mesh_el = ET.SubElement(obj, _q("mesh"))
@@ -99,7 +125,6 @@ def write_3mf(meshes, output_path):
         item = ET.SubElement(build, _q("item"))
         item.set("objectid", str(oid))
 
-    # Serialize the model XML.
     tree = ET.ElementTree(root)
     buf = io.BytesIO()
     tree.write(buf, encoding="utf-8", xml_declaration=True)
@@ -129,25 +154,35 @@ def write_3mf(meshes, output_path):
     return output_path
 
 
-if __name__ == "__main__":
+def main():
+    ap = argparse.ArgumentParser(description="Combine STLs into a colored 3MF")
+    ap.add_argument("output", type=str, help="Output .3mf path")
+    ap.add_argument("--stl", action="append", default=[], help="Input STL path (repeatable)")
+    ap.add_argument("--material", action="append", default=[], help="Material name per STL (repeatable)")
+    ap.add_argument("--color", action="append", default=[], help="Optional 'r,g,b' per STL (repeatable)")
+    args = ap.parse_args()
+
+    if not args.stl:
+        sys.exit("at least one --stl is required")
+
     import trimesh
 
-    red = trimesh.creation.box()
-    red.apply_translation([-2, 0, 0])
-    blue = trimesh.creation.box()
-    blue.apply_translation([2, 0, 0])
+    meshes = []
+    for i, stl_path in enumerate(args.stl):
+        mesh = trimesh.load(stl_path, force="mesh")
+        material = args.material[i] if i < len(args.material) else "PLA"
+        material = material.upper()
+        color = None
+        if i < len(args.color):
+            color = parse_color(args.color[i])
+        if color is None:
+            color = MATERIAL_COLORS.get(material, (220, 220, 220))
+        meshes.append({"mesh": mesh, "color": color, "name": material})
 
-    out = write_3mf(
-        [{"mesh": red, "color": (255, 0, 0)},
-         {"mesh": blue, "color": (0, 0, 255)}],
-        "/tmp/test_colors.3mf",
-    )
-    print("wrote", out)
+    write_3mf(meshes, args.output)
+    print(f"wrote {args.output} with {len(meshes)} object(s)", file=sys.stderr)
+    print(args.output)
 
-    with zipfile.ZipFile(out) as z:
-        model = z.read("3D/3dmodel.model").decode("utf-8")
-    print("has basematerials:", "basematerials" in model)
-    print("has displaycolor:", "displaycolor" in model)
-    print("has FF0000:", "FF0000" in model, "| has 0000FF:", "0000FF" in model)
-    print("has pid/pindex:", 'pid="1"' in model and "pindex" in model)
-    print("no component:", "<component" not in model)
+
+if __name__ == "__main__":
+    main()

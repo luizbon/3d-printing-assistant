@@ -15,6 +15,11 @@ Turn a photo into a printable 3D model — locally, so the image never leaves yo
    - Marching-cubes resolution — default 256 (TripoSR's default, a good quality/VRAM balance),
      flagged if used.
 
+   ROUTING: if the user's goal is a *flat multi-color* print from an image that carries deep
+   colour (a logo, badge, artwork, sign), STOP and use `/painter` instead — that is the
+   image→per-color-bodies tool. `/image-to-3d` is for *volumetric* single-color reconstruction
+   (figurines, mugs, shoes), not for color-bearing artwork.
+
 2. Verify the local environment exists: `models/triposr/venv/bin/python` and the TripoSR weights.
    If missing, say so clearly and point to the setup step rather than guessing.
 
@@ -37,6 +42,8 @@ Turn a photo into a printable 3D model — locally, so the image never leaves yo
    Then dispatch the cad-operator agent to save a `.FCStd` (using `Part.Shape().makeShapeFromMesh
    (mesh.Topology, tol)` and `transformShape` — see the FreeCAD 1.1 API notes in
    `cad-operator.md`) as the editable source, with the simplified STL as the printable output.
+   Also emit a colored 3MF (single material, default PLA):
+   `models/triposr/venv/bin/python scripts/three_mf.py <final>.3mf --stl <final.stl> --material PLA`.
    Update the `data/projects.json` entry with the resulting paths and `status: "ready_to_slice"`.
 
 7. Report back in plain language what was built, the scale used (and why, if defaulted), what

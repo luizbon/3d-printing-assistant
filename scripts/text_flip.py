@@ -36,6 +36,9 @@ from shapely import affinity
 from shapely.geometry import LinearRing, Polygon
 from skimage import measure
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from three_mf import write_3mf, MATERIAL_COLORS
+
 # Letter-pair table for 180-degree rotation. A pair means "A rotated 180 reads
 # acceptably as B". Self-symmetric letters map to themselves.
 PAIRS = {
@@ -203,6 +206,11 @@ def main():
     mesh.apply_translation([-center[0], -center[1], 0])
     out_path = os.path.join(args.output_dir, "ambigram.stl")
     mesh.export(out_path)
+    # Colored 3MF (single material: default PLA + its preview color).
+    write_3mf(
+        [{"mesh": mesh, "color": MATERIAL_COLORS["PLA"], "name": "PLA"}],
+        os.path.join(args.output_dir, "ambigram.3mf"),
+    )
 
     # print the mapping
     for i in range((n + 1) // 2):

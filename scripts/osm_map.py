@@ -38,6 +38,9 @@ import trimesh
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from three_mf import write_3mf, MATERIAL_COLORS
+
 OVERPLANET = "https://overpass-api.de/api/interpreter"
 OVERPLASS_MIRRORS = [
     "https://overpass.kumi.systems/api/interpreter",
@@ -97,26 +100,35 @@ def bbox_from_google_maps(url):
     parsed = urlparse(url)
     qs = parse_qs(parsed.query)
 
-    # 1. @lat,lng,ZOOMz form (most common for shared links)
-    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)z", unquote(url))
+    # 1. @lat,lng,ZOOMz or @lat,lng,ALTITUDEm form (most common for shared links)
+    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)([zm])", unquote(url))
     if m:
-        lat, lng, zoom = float(m.group(1)), float(m.group(2)), float(m.group(3))
-        half_m = _zoom_to_extent_m(lat, zoom)
+        lat, lng, val, unit = float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
+        if unit == "m":
+            half_m = val / 2.0
+            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
+        else:
+            half_m = _zoom_to_extent_m(lat, val)
+            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
         dlat = half_m / M_PER_DEG_LAT
         dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
-                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
 
-    # 2. !3d<lat>!4d<lng> (and optional !<zoom>z) form
-    m = re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)(?:!(\d+)z)?", url)
+    # 2. !3d<lat>!4d<lng> (and optional !<zoom>z or !<alt>m) form
+    m = re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)(?:!(\d+(?:\.\d+)?)([zm]))?", url)
     if m:
         lat, lng = float(m.group(1)), float(m.group(2))
-        zoom = float(m.group(3)) if m.group(3) else 16.0
-        half_m = _zoom_to_extent_m(lat, zoom)
+        val = float(m.group(3)) if m.group(3) else 16.0
+        unit = m.group(4) if m.group(4) else "z"
+        if unit == "m":
+            half_m = val / 2.0
+            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
+        else:
+            half_m = _zoom_to_extent_m(lat, val)
+            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
         dlat = half_m / M_PER_DEG_LAT
         dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
-                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
 
     # 3. ?ll=lat,lng&z=zoom
     if "ll" in qs:
@@ -133,15 +145,19 @@ def bbox_from_google_maps(url):
         query = qs["q"][0]
         return geocode(query)
 
-    # 5. place URL: last @lat,lng,z in the path
-    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+)z", unquote(parsed.path))
+    # 5. place URL: last @lat,lng,z or @lat,lng,m in the path
+    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)([zm])", unquote(parsed.path))
     if m:
-        lat, lng, zoom = float(m.group(1)), float(m.group(2)), float(m.group(3))
-        half_m = _zoom_to_extent_m(lat, zoom)
+        lat, lng, val, unit = float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
+        if unit == "m":
+            half_m = val / 2.0
+            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
+        else:
+            half_m = _zoom_to_extent_m(lat, val)
+            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
         dlat = half_m / M_PER_DEG_LAT
         dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
-                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
 
     sys.exit(f"could not extract a location from Google Maps URL: {url}")
 
@@ -294,6 +310,11 @@ def main():
 
     out_path = os.path.join(args.output_dir, "map.stl")
     mesh.export(out_path)
+    # Colored 3MF (single material: default PLA + a neutral grey preview).
+    write_3mf(
+        [{"mesh": mesh, "color": (180, 180, 185), "name": "PLA"}],
+        os.path.join(args.output_dir, "map.3mf"),
+    )
 
     meta = {
         "display_name": display_name,

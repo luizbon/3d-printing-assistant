@@ -29,6 +29,9 @@ import sys
 import numpy as np
 import trimesh
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from three_mf import write_3mf, MATERIAL_COLORS
+
 
 # --- helpers ---------------------------------------------------------------
 
@@ -176,6 +179,11 @@ def main():
 
     with open(os.path.join(args.output_dir, "parts.json"), "w") as f:
         json.dump(manifest, f, indent=2)
+
+    # Colored 3MF combining all parts (single material default: PLA).
+    colored = [{"mesh": m, "color": MATERIAL_COLORS["PLA"], "name": "PLA"}
+               for m in parts.values()]
+    write_3mf(colored, os.path.join(args.output_dir, "model.3mf"))
 
     print(os.path.abspath(args.output_dir))
 

@@ -16,7 +16,13 @@ team context first.
 - Run the script headlessly against the local FreeCAD installation via
   `/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd script.py` to generate the
   `.FCStd` model file, then export an STL for slicing.
-- Record the resulting file paths in `data/projects.json`.
+- **Also emit a colored 3MF** for every model. After exporting the STL, run
+  `models/triposr/venv/bin/python scripts/three_mf.py <name>.3mf --stl <name>.stl
+  --material <PLA|PETG|TPU>` so the output carries the material type and a sensible preview
+  color inside the file (STL cannot carry color). Pick the material from `data/printer-profile.md`'s
+  "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run three_mf.py once
+  per body with the matching `--color r,g,b`, or use `scripts/painter.py` for image-derived color.
+- Record the resulting file paths (both `.stl` and `.3mf`) in `data/projects.json`.
 - Explain what was built in plain language after each step — the user can't read the CAD file
   themselves, so a clear before/after description matters.
 
