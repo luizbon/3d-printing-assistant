@@ -17,7 +17,7 @@ instance. v1 covers footprints + heights only (terrain/roads/parks deferred).
 
 Usage:
     models/triposr/venv/bin/python scripts/osm_map.py \
-        --location "Icaraí, Niterói, Brazil" | --bbox S,W,N,E \
+        --location "Icaraí, Niterói, Brazil" | --bbox S,W,N,E | --maps-url <url> \
         --output-dir <dir> [--longest-mm L] [--base-mm B] [--water]
 
 Dependencies: requests, shapely, numpy, trimesh, manifold3d (all present).
@@ -25,9 +25,12 @@ Dependencies: requests, shapely, numpy, trimesh, manifold3d (all present).
 
 import argparse
 import json
+import math
 import os
+import re
 import sys
 import time
+from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 import requests
@@ -64,6 +67,85 @@ def geocode(place):
     return s, w, n, e, results[0]["display_name"]
 
 
+def _zoom_to_extent_m(lat, zoom):
+    """Approximate half-width (meters) of the viewport at a given latitude/zoom.
+
+    Uses the Web-Mercator tile math: ground resolution at the equator is
+    156543.03392 * cos(lat) / 2^zoom meters per pixel, and a viewport is
+    ~a few hundred pixels wide. We return a reasonable half-extent so a
+    shared link roughly matches what the user saw.
+    """
+    if zoom is None:
+        zoom = 16
+    zoom = max(1, min(zoom, 21))
+    m_per_px = 156543.03392 * math.cos(math.radians(lat)) / (2 ** zoom)
+    viewport_px = 640.0  # typical embedded-map width
+    half_w_m = m_per_px * viewport_px / 2.0
+    return half_w_m
+
+
+def bbox_from_google_maps(url):
+    """Extract (south, west, north, east, label) from a Google Maps URL.
+
+    Supports the common forms:
+      - https://www.google.com/maps/@-22.907,-43.126,16z       (center + zoom)
+      - https://maps.google.com/?q=-22.907,-43.126              (search)
+      - https://www.google.com/maps/place/.../@lat,lng,15z      (place)
+      - https://www.google.com/maps?ll=lat,lng&z=16             (query params)
+      - long URLs with !3d<lat>!4d<lng>!<zoom>z
+    """
+    parsed = urlparse(url)
+    qs = parse_qs(parsed.query)
+
+    # 1. @lat,lng,ZOOMz form (most common for shared links)
+    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)z", unquote(url))
+    if m:
+        lat, lng, zoom = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        half_m = _zoom_to_extent_m(lat, zoom)
+        dlat = half_m / M_PER_DEG_LAT
+        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
+                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+
+    # 2. !3d<lat>!4d<lng> (and optional !<zoom>z) form
+    m = re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)(?:!(\d+)z)?", url)
+    if m:
+        lat, lng = float(m.group(1)), float(m.group(2))
+        zoom = float(m.group(3)) if m.group(3) else 16.0
+        half_m = _zoom_to_extent_m(lat, zoom)
+        dlat = half_m / M_PER_DEG_LAT
+        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
+                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+
+    # 3. ?ll=lat,lng&z=zoom
+    if "ll" in qs:
+        lat, lng = map(float, qs["ll"][0].split(","))
+        zoom = float(qs.get("z", ["16"])[0])
+        half_m = _zoom_to_extent_m(lat, zoom)
+        dlat = half_m / M_PER_DEG_LAT
+        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
+                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+
+    # 4. ?q=... search — geocode it
+    if "q" in qs:
+        query = qs["q"][0]
+        return geocode(query)
+
+    # 5. place URL: last @lat,lng,z in the path
+    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+)z", unquote(parsed.path))
+    if m:
+        lat, lng, zoom = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        half_m = _zoom_to_extent_m(lat, zoom)
+        dlat = half_m / M_PER_DEG_LAT
+        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
+                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+
+    sys.exit(f"could not extract a location from Google Maps URL: {url}")
+
+
 def fetch_buildings(s, w, n, e):
     query = f'[out:json][timeout:60];(way["building"]({s},{w},{n},{e}););out geom;'
     last_err = None
@@ -97,6 +179,7 @@ def main():
     ap = argparse.ArgumentParser(description="OSM -> printable city-block model")
     ap.add_argument("--location", type=str, default=None)
     ap.add_argument("--bbox", type=str, default=None, help="south,west,north,east")
+    ap.add_argument("--maps-url", type=str, default=None, help="Google Maps URL")
     ap.add_argument("--output-dir", type=str, required=True)
     ap.add_argument("--longest-mm", type=float, default=120.0)
     ap.add_argument("--base-mm", type=float, default=2.0)
@@ -109,10 +192,12 @@ def main():
     if args.bbox:
         s, w, n, e = map(float, args.bbox.split(","))
         display_name = f"bbox {s},{w},{n},{e}"
+    elif args.maps_url:
+        s, w, n, e, display_name = bbox_from_google_maps(args.maps_url)
     elif args.location:
         s, w, n, e, display_name = geocode(args.location)
     else:
-        sys.exit("provide --location or --bbox")
+        sys.exit("provide --location, --bbox, or --maps-url")
 
     lat0 = (s + n) / 2.0
     lon0 = (w + e) / 2.0

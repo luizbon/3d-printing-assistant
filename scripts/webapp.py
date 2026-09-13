@@ -245,6 +245,13 @@ class Handler(BaseHTTPRequestHandler):
                     parts.append(f"  - {k}: {v}")
         if notes:
             parts.append(f"Notes: {notes}")
+        if feature_id == "map":
+            parts.append(
+                "If the location parameter is a Google Maps URL (contains "
+                "google.com/maps or maps.google.com), run scripts/osm_map.py with "
+                "--maps-url \"<url>\" instead of --location. Otherwise use "
+                "--location for a place name or --bbox for S,W,N,E."
+            )
         return "\n".join(parts)
 
     def _run_child(self, prompt, engine="pi"):

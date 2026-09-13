@@ -190,7 +190,7 @@
           "label": "Real-world 3D map",
           "description": "Building footprints + heights from OpenStreetMap.",
           "params": [
-            {"key": "location", "label": "Place name (or bbox S,W,N,E)", "type": "text", "required": true, "hint": "e.g. 'Icaraí, Niterói, Brazil'"},
+            {"key": "location", "label": "Place name, bbox, or Google Maps URL", "type": "text", "required": true, "hint": "e.g. 'Icaraí, Niterói' or a google.com/maps/@... URL"},
             {"key": "size", "label": "Longest edge (mm)", "type": "text", "required": false, "hint": "default 150"},
             {"key": "water", "label": "Include water", "type": "select", "options": ["no", "yes"], "default": "no"}
           ],
