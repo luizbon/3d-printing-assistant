@@ -306,23 +306,31 @@ class Handler(BaseHTTPRequestHandler):
 
         def from_text(text):
             """Pull a {summary,files} object from a raw string (with or without
-            surrounding prose). Handles both already-decoded and JSON-encoded
-            forms."""
+            surrounding prose, markdown fences, or JSON-encoding)."""
             if not isinstance(text, str):
                 return None
+            # Strip markdown code fences (```json ... ```) and trim whitespace.
+            stripped = text.strip()
+            # remove a leading ```json or ``` fence
+            for fence in ("```json", "```"):
+                if stripped.startswith(fence):
+                    stripped = stripped[len(fence):].lstrip("\n")
+                    break
+            if stripped.endswith("```"):
+                stripped = stripped[:-3].rstrip()
             # Directly parse if the text is itself a JSON object.
             try:
-                obj = _json.loads(text)
+                obj = _json.loads(stripped)
                 if isinstance(obj, dict) and "summary" in obj:
                     return obj
             except _json.JSONDecodeError:
                 pass
             # Otherwise find the last '{' ... '}' substring.
-            start = text.rfind("{")
+            start = stripped.rfind("{")
             if start == -1:
                 return None
             try:
-                obj = _json.loads(text[start:])
+                obj = _json.loads(stripped[start:])
             except _json.JSONDecodeError:
                 return None
             if isinstance(obj, dict) and "summary" in obj:
