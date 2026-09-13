@@ -84,6 +84,7 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/text-flip` — generate an exactly 180°-symmetric 3D ambigram (text flip) from a word.
 - `/fidget` — generate a printable fidget clicker (keyboard-key or fully-printed-spring variants).
 - `/map` — generate a printable real-world 3D map from OpenStreetMap building footprints.
+- `/webapp` — start the local web app (browser UI + LLM-in-the-loop server).
 
 ## Ground Rules
 
