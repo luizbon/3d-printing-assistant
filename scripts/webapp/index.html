@@ -31,6 +31,7 @@
   button.primary:disabled { opacity: .5; cursor: default; }
   .result { margin-top: 20px; padding: 16px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
   .result h3 { margin-top: 0; }
+  #summary { white-space: pre-wrap; word-break: break-word; }
   .file { display: block; color: #58a6ff; margin: 4px 0; }
   pre { background: #010409; padding: 12px; border-radius: 6px; overflow: auto; max-height: 260px;
     font-size: 12px; white-space: pre-wrap; }
@@ -60,7 +61,7 @@
         <h3>Result</h3>
         <div id="summary"></div>
         <div id="files"></div>
-        <pre id="log" class="muted"></pre>
+        <details class="muted"><summary>Show raw log</summary><pre id="log"></pre></details>
       </div>
     </div>
   </div>
@@ -182,9 +183,13 @@
       });
       const d = await r.json();
       summaryEl.textContent = d.summary || '(no summary)';
-      filesEl.innerHTML = (d.files || []).map(f =>
-        '<a class="file" href="/api/files/' + encodeURIComponent(f) + '?token=' + token + '" target="_blank">' + f + '</a>'
-      ).join('');
+      const files = d.files || [];
+      filesEl.innerHTML = files.map(f => {
+        const url = '/api/files/' + encodeURIComponent(f) + '?token=' + token;
+        const isStl = f.toLowerCase().endsWith('.stl') || f.toLowerCase().endsWith('.obj') || f.toLowerCase().endsWith('.3mf');
+        return '<a class="file" href="' + url + '" download="' + (f.split('/').pop()) + '">' + f + (isStl ? ' ⬇' : '') + '</a>';
+      }).join('');
+      if (!files.length) filesEl.innerHTML = '<span class="muted">(no files)</span>';
       logEl.textContent = d.log || '';
     } catch (e) {
       summaryEl.textContent = 'error: ' + e;

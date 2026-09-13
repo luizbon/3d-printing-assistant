@@ -17,9 +17,11 @@ Dependencies: Python stdlib only (http.server, subprocess, json, secrets).
 """
 
 import argparse
+import glob
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -36,12 +38,37 @@ TOKEN = secrets.token_urlsafe(24)
 PROVIDER = os.environ.get("PI_PROVIDER", "deepseek")
 MODEL = os.environ.get("PI_MODEL", "deepseek-v4-pro")
 
+
+def _resolve_pi_executable():
+    """Find the `pi` CLI even when it's only on an nvm-managed PATH.
+
+    A background server launched with a plain `python3 scripts/webapp.py`
+    doesn't inherit the login shell's nvm PATH additions, so `pi` (installed
+    under an nvm node version's bin dir) can be invisible to subprocess.run
+    even though it works fine in an interactive terminal.
+    """
+    found = shutil.which("pi")
+    if found:
+        return found
+    candidates = sorted(
+        glob.glob(str(Path.home() / ".nvm" / "versions" / "node" / "*" / "bin" / "pi")),
+        reverse=True,
+    )
+    if candidates:
+        return candidates[0]
+    return "pi"
+
+
+PI_EXECUTABLE = _resolve_pi_executable()
+
 SYSTEM_PROMPT = (
     "You are the backend of a local 3D printing assistant web app. "
     "You have Bash/Read/Write/Edit access inside the repo. Execute the user's "
     "request using the existing scripts under scripts/ and commands under "
     ".claude/commands/, reading data/ fresh. Then reply with a single JSON "
-    'object: {"summary": "<plain-language result>", "files": ["<relative paths>"]}. '
+    'object: {"summary": "<plain-language result>", "files": ["<repo-relative paths>"]}. '
+    "The `files` array must contain paths RELATIVE to the repo root "
+    "(e.g. \"models/foo.stl\" or \"data/bar.json\"), not absolute paths. "
     "Do not output anything other than that JSON object at the end."
 )
 
@@ -87,16 +114,20 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, features)
         elif path.startswith("/api/files/"):
             rel = path[len("/api/files/"):]
-            f = (MODELS_DIR / rel).resolve()
-            if not str(f).startswith(str(MODELS_DIR.resolve())):
+            # The child reports repo-relative paths (e.g. models/foo.stl).
+            # Resolve against the repo root, but keep everything inside it.
+            candidate = (REPO_ROOT / rel).resolve()
+            root = REPO_ROOT.resolve()
+            if not str(candidate).startswith(str(root)):
                 self._json(403, {"error": "path traversal"})
                 return
-            if not f.exists():
+            if not candidate.exists() or not candidate.is_file():
                 self._json(404, {"error": "not found"})
                 return
-            data = f.read_bytes()
+            data = candidate.read_bytes()
+            ct = "image/png" if candidate.suffix == ".png" else "application/octet-stream"
             self.send_response(200)
-            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Type", ct)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -160,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
     def _run_child(self, prompt):
         full_prompt = SYSTEM_PROMPT + "\n\nUser request: " + prompt
         cmd = [
-            "pi",
+            PI_EXECUTABLE,
             "--provider", PROVIDER,
             "--model", MODEL,
             "--mode", "json",
