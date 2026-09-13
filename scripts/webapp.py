@@ -28,6 +28,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
+FEATURES_FILE = UI_DIR / "features.json"
 
 TOKEN = secrets.token_urlsafe(24)
 
@@ -78,6 +79,12 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(html)
         elif path == "/api/status":
             self._json(200, {"running": True, "provider": PROVIDER, "model": MODEL})
+        elif path == "/api/features":
+            try:
+                features = json.loads((FEATURES_FILE).read_text())
+            except Exception:
+                features = {"groups": []}
+            self._json(200, features)
         elif path.startswith("/api/files/"):
             rel = path[len("/api/files/"):]
             f = (MODELS_DIR / rel).resolve()
@@ -106,13 +113,49 @@ class Handler(BaseHTTPRequestHandler):
             return
         length = int(self.headers.get("Content-Length", 0))
         body = json.loads(self.rfile.read(length) or b"{}")
-        prompt = body.get("prompt", "").strip()
-        if not prompt:
-            self._json(400, {"error": "prompt is required"})
+
+        # Accept two shapes:
+        #   {"prompt": "..."}  — free-form text (legacy)
+        #   {"feature": "<id>", "params": {...}}  — guided feature + structured data
+        feature_id = body.get("feature")
+        params = body.get("params") or {}
+        prompt = (body.get("prompt") or "").strip()
+
+        if not feature_id and not prompt:
+            self._json(400, {"error": "feature or prompt is required"})
             return
 
-        summary, files, log = self._run_child(prompt)
+        if feature_id:
+            full_prompt = self._structured_prompt(feature_id, params)
+        else:
+            full_prompt = prompt
+
+        summary, files, log = self._run_child(full_prompt)
         self._json(200, {"summary": summary, "files": files, "log": log})
+
+    def _structured_prompt(self, feature_id, params):
+        """Build a precise child-LLM prompt from a feature id + params."""
+        # Find the feature's label/description in the catalog.
+        label = feature_id
+        notes = ""
+        try:
+            catalog = json.loads(FEATURES_FILE.read_text())
+            for g in catalog.get("groups", []):
+                for f in g.get("features", []):
+                    if f["id"] == feature_id:
+                        label = f["label"]
+                        notes = f.get("notes", "")
+        except Exception:
+            pass
+        parts = [f"Run the feature: {label} (command /{feature_id})."]
+        if params:
+            parts.append("Parameters provided by the user:")
+            for k, v in params.items():
+                if v not in (None, ""):
+                    parts.append(f"  - {k}: {v}")
+        if notes:
+            parts.append(f"Notes: {notes}")
+        return "\n".join(parts)
 
     def _run_child(self, prompt):
         full_prompt = SYSTEM_PROMPT + "\n\nUser request: " + prompt

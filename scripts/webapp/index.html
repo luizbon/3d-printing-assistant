@@ -8,19 +8,31 @@
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #0d1117; color: #c9d1d9; }
-  header { padding: 12px 20px; background: #161b22; border-bottom: 1px solid #30363d; }
+  header { padding: 14px 20px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: baseline; gap: 16px; }
   header h1 { margin: 0; font-size: 18px; }
   #status { font-size: 12px; color: #8b949e; }
-  main { max-width: 900px; margin: 20px auto; padding: 0 20px; }
-  textarea { width: 100%; min-height: 80px; padding: 10px; background: #0d1117; color: #c9d1d9;
-    border: 1px solid #30363d; border-radius: 6px; font: inherit; resize: vertical; }
-  button { margin-top: 10px; padding: 8px 16px; background: #238636; color: #fff; border: 0;
-    border-radius: 6px; font: inherit; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
+  main { max-width: 1000px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+  #catalog { border-right: 1px solid #30363d; padding-right: 16px; }
+  #catalog h2 { font-size: 13px; text-transform: uppercase; color: #8b949e; margin: 16px 0 6px; }
+  .feature { display: block; width: 100%; text-align: left; padding: 8px 10px; margin: 2px 0; background: #161b22;
+    border: 1px solid #30363d; border-radius: 6px; color: #c9d1d9; cursor: pointer; font: inherit; }
+  .feature:hover { border-color: #58a6ff; }
+  .feature.active { border-color: #58a6ff; background: #1f2a37; }
+  #panel { min-height: 300px; }
+  #panel h2 { margin-top: 0; }
+  .field { margin: 10px 0; }
+  .field label { display: block; font-size: 13px; margin-bottom: 4px; color: #8b949e; }
+  .field input, .field select, .field textarea { width: 100%; padding: 8px; background: #0d1117; color: #c9d1d9;
+    border: 1px solid #30363d; border-radius: 6px; font: inherit; }
+  .hint { font-size: 11px; color: #6e7681; margin-top: 2px; }
+  .notes { font-size: 12px; color: #8b949e; margin: 8px 0; padding: 8px; background: #161b22; border-radius: 6px; }
+  button.primary { padding: 10px 18px; background: #238636; color: #fff; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
+  button.primary:disabled { opacity: .5; cursor: default; }
   .result { margin-top: 20px; padding: 16px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
   .result h3 { margin-top: 0; }
   .file { display: block; color: #58a6ff; margin: 4px 0; }
-  pre { background: #010409; padding: 12px; border-radius: 6px; overflow: auto; max-height: 300px;
+  pre { background: #010409; padding: 12px; border-radius: 6px; overflow: auto; max-height: 260px;
     font-size: 12px; white-space: pre-wrap; }
   .muted { color: #8b949e; }
 </style>
@@ -31,37 +43,132 @@
   <div id="status">checking…</div>
 </header>
 <main>
-  <textarea id="prompt" placeholder="Describe what to build or ask, e.g. &quot;make a 50mm vase from this SVG&quot; or &quot;show me the Niterói map&quot;"></textarea>
-  <button id="run">Run</button>
-  <div class="result" id="result" hidden>
-    <h3>Result</h3>
-    <div id="summary"></div>
-    <div id="files"></div>
-    <pre id="log" class="muted"></pre>
+  <div id="catalog"></div>
+  <div id="panel">
+    <div class="muted" id="placeholder">Select a feature from the list.</div>
+    <div id="form" hidden>
+      <h2 id="f-title"></h2>
+      <p class="muted" id="f-desc"></p>
+      <div id="f-fields"></div>
+      <div class="field">
+        <label for="extra">Extra details (optional)</label>
+        <textarea id="extra" rows="2" placeholder="Anything else the model should know…"></textarea>
+      </div>
+      <div id="f-notes" class="notes" hidden></div>
+      <button class="primary" id="run">Run</button>
+      <div class="result" id="result" hidden>
+        <h3>Result</h3>
+        <div id="summary"></div>
+        <div id="files"></div>
+        <pre id="log" class="muted"></pre>
+      </div>
+    </div>
   </div>
 </main>
 <script>
   const token = new URLSearchParams(location.search).get('token') || '';
   const statusEl = document.getElementById('status');
-  const promptEl = document.getElementById('prompt');
+  const catalogEl = document.getElementById('catalog');
+  const placeholderEl = document.getElementById('placeholder');
+  const formEl = document.getElementById('form');
   const runBtn = document.getElementById('run');
   const resultEl = document.getElementById('result');
   const summaryEl = document.getElementById('summary');
   const filesEl = document.getElementById('files');
   const logEl = document.getElementById('log');
 
+  let features = [];
+  let current = null;
+
   async function checkStatus() {
     try {
       const r = await fetch('/api/status?token=' + token);
       const d = await r.json();
-      if (d.running) statusEl.textContent = 'connected — ' + d.provider + '/' + d.model;
-      else statusEl.textContent = 'server down';
+      statusEl.textContent = d.running ? ('connected — ' + d.provider + '/' + d.model) : 'server down';
     } catch { statusEl.textContent = 'disconnected'; }
   }
 
+  async function loadFeatures() {
+    try {
+      const r = await fetch('/api/features?token=' + token);
+      const d = await r.json();
+      (d.groups || []).forEach(g => {
+        const h = document.createElement('h2');
+        h.textContent = g.label;
+        catalogEl.appendChild(h);
+        (g.features || []).forEach(f => {
+          const b = document.createElement('button');
+          b.className = 'feature';
+          b.textContent = f.label;
+          b.onclick = () => select(f);
+          catalogEl.appendChild(b);
+          features.push(f);
+        });
+      });
+    } catch { catalogEl.textContent = 'failed to load features'; }
+  }
+
+  function select(f) {
+    current = f;
+    placeholderEl.hidden = true;
+    formEl.hidden = false;
+    document.getElementById('f-title').textContent = f.label;
+    document.getElementById('f-desc').textContent = f.description || '';
+    const fieldsEl = document.getElementById('f-fields');
+    fieldsEl.innerHTML = '';
+    (f.params || []).forEach(p => {
+      const div = document.createElement('div');
+      div.className = 'field';
+      const label = document.createElement('label');
+      label.textContent = p.label + (p.required ? ' *' : '');
+      div.appendChild(label);
+      let input;
+      if (p.type === 'select') {
+        input = document.createElement('select');
+        (p.options || []).forEach(o => {
+          const opt = document.createElement('option');
+          opt.value = o; opt.textContent = o;
+          if (o === p.default) opt.selected = true;
+          input.appendChild(opt);
+        });
+      } else if (p.type === 'file') {
+        input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = '/absolute/path/to/file';
+      } else {
+        input = document.createElement('input');
+        input.type = 'text';
+      }
+      if (p.hint) { input.placeholder = p.hint; }
+      div.appendChild(input);
+      input.dataset.key = p.key;
+      if (p.hint) {
+        const hint = document.createElement('div');
+        hint.className = 'hint';
+        hint.textContent = p.hint;
+        div.appendChild(hint);
+      }
+      fieldsEl.appendChild(div);
+    });
+    const notesEl = document.getElementById('f-notes');
+    if (f.notes) { notesEl.hidden = false; notesEl.textContent = f.notes; }
+    else notesEl.hidden = true;
+    document.querySelectorAll('.feature').forEach(b => b.classList.remove('active'));
+    // highlight the active tile
+    [...catalogEl.querySelectorAll('.feature')].forEach(b => {
+      if (b.textContent === f.label) b.classList.add('active');
+    });
+    resultEl.hidden = true;
+  }
+
   runBtn.addEventListener('click', async () => {
-    const prompt = promptEl.value.trim();
-    if (!prompt) return;
+    if (!current) return;
+    const params = {};
+    document.querySelectorAll('#f-fields [data-key]').forEach(el => {
+      params[el.dataset.key] = el.value.trim();
+    });
+    const extra = document.getElementById('extra').value.trim();
+    if (extra) params['extra_details'] = extra;
     runBtn.disabled = true;
     resultEl.hidden = false;
     summaryEl.textContent = 'working…';
@@ -71,7 +178,7 @@
       const r = await fetch('/api/run?token=' + token, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({prompt})
+        body: JSON.stringify({feature: current.id, params})
       });
       const d = await r.json();
       summaryEl.textContent = d.summary || '(no summary)';
@@ -87,6 +194,7 @@
   });
 
   checkStatus();
+  loadFeatures();
 </script>
 </body>
 </html>
