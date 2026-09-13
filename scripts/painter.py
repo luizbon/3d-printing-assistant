@@ -39,6 +39,10 @@ from skimage import measure
 from skimage.morphology import closing, disk
 from shapely.geometry import LinearRing, Polygon
 
+# Local colored-3MF writer (same repo).
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from three_mf import write_3mf
+
 
 def quantize(img_rgb, k):
     """k-means cluster image pixels; return (labels HxW, centers Kx3)."""
@@ -182,6 +186,7 @@ def main():
         bg_poly = footprint
 
     palette = []
+    color_meshes = {}  # index -> trimesh (for the colored 3MF)
 
     # --- background color -------------------------------------------------
     bg_mesh = extrude_polygons(
@@ -192,6 +197,7 @@ def main():
     bg_path = os.path.join(args.output_dir, f"color_{bg:02d}.stl")
     if bg_mesh is not None:
         bg_mesh.export(bg_path)
+        color_meshes[bg] = bg_mesh
     palette.append({"index": bg, "rgb": [round(float(c), 1) for c in centers[bg]],
                     "role": "background"})
 
@@ -204,6 +210,7 @@ def main():
         out_path = os.path.join(args.output_dir, f"color_{k:02d}.stl")
         if mesh is not None:
             mesh.export(out_path)
+            color_meshes[k] = mesh
         else:
             print(f"note: color {k} produced no region, skipped", file=sys.stderr)
         palette.append({"index": k, "rgb": [round(float(c), 1) for c in centers[k]],
@@ -211,6 +218,17 @@ def main():
 
     # sort palette by index for readability
     palette.sort(key=lambda x: x["index"])
+
+    # --- write a single colored 3MF combining all color meshes -------------
+    colored_meshes = []
+    for p in palette:
+        k = p["index"]
+        mesh = color_meshes.get(k)
+        if mesh is not None:
+            rgb = [int(round(c)) for c in centers[k]]
+            colored_meshes.append({"mesh": mesh, "color": rgb})
+    if colored_meshes:
+        write_3mf(colored_meshes, os.path.join(args.output_dir, "model.3mf"))
 
     with open(os.path.join(args.output_dir, "palette.json"), "w") as f:
         json.dump(
