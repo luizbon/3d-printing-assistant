@@ -155,7 +155,7 @@
       } else if (p.type === 'file') {
         input = document.createElement('input');
         input.type = 'text';
-        input.placeholder = '/absolute/path/to/file';
+        input.placeholder = '/absolute/path — or drag/paste an image';
       } else {
         input = document.createElement('input');
         input.type = 'text';
@@ -221,6 +221,65 @@
 
   checkStatus();
   loadFeatures();
+
+  // --- image drag-drop + paste: fill file-type fields ---------------------
+  async function uploadFile(file) {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const b64 = btoa(binary);
+    const r = await fetch('/api/upload?token=' + token, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({data: b64, filename: file.name || 'paste.png'})
+    });
+    const d = await r.json();
+    return d.path || null;
+  }
+
+  function setFirstFileField(value) {
+    const field = document.querySelector('#f-fields [data-key][type="text"][placeholder*="drag"]');
+    const all = document.querySelectorAll('#f-fields input[type="text"]');
+    let target = field;
+    if (!target) {
+      // fallback: the first text input that looks like a path field
+      for (const el of all) {
+        if (el.placeholder.includes('path') || el.placeholder.includes('drag')) { target = el; break; }
+      }
+    }
+    if (target) target.value = value;
+  }
+
+  // Paste handler
+  document.addEventListener('paste', async (e) => {
+    const items = (e.clipboardData || {}).items || [];
+    for (const item of items) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (!file) continue;
+        e.preventDefault();
+        const path = await uploadFile(file);
+        if (path) { setFirstFileField(path); summaryEl.textContent = 'Image uploaded: ' + path; resultEl.hidden = false; }
+        return;
+      }
+    }
+  });
+
+  // Drag-drop handler
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    const file = files[0];
+    if (!file.type.startsWith('image/')) return;
+    const path = await uploadFile(file);
+    if (path) { setFirstFileField(path); summaryEl.textContent = 'Image uploaded: ' + path; resultEl.hidden = false; }
+  });
 </script>
 </body>
 </html>

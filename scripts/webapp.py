@@ -153,6 +153,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(403, {"error": "unauthorized"})
             return
         path = self.path.split("?", 1)[0]
+
+        # --- /api/upload: save a pasted/dropped image -----------------------
+        if path == "/api/upload":
+            self._handle_upload()
+            return
+
         if path != "/api/run":
             self._json(404, {"error": "not found"})
             return
@@ -180,6 +186,39 @@ class Handler(BaseHTTPRequestHandler):
 
         summary, files, log = self._run_child(full_prompt, engine)
         self._json(200, {"summary": summary, "files": files, "log": log})
+
+    def _handle_upload(self):
+        """Save a base64-encoded image to models/uploads and return its path."""
+        import base64
+        import mimetypes
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._json(400, {"error": "invalid JSON"})
+            return
+        data_b64 = body.get("data") or ""
+        filename = body.get("filename") or "paste.png"
+        # strip a data: URL prefix if present
+        if "," in data_b64:
+            data_b64 = data_b64.split(",", 1)[1]
+        try:
+            raw = base64.b64decode(data_b64)
+        except Exception:
+            self._json(400, {"error": "invalid base64"})
+            return
+        uploads = MODELS_DIR / "uploads"
+        uploads.mkdir(parents=True, exist_ok=True)
+        # derive a safe extension from the filename
+        ext = Path(filename).suffix.lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".stl", ".obj"):
+            ext = ".png"
+        import time
+        safe_name = f"{int(time.time())}-{secrets.token_hex(4)}{ext}"
+        out = uploads / safe_name
+        out.write_bytes(raw)
+        rel = f"models/uploads/{safe_name}"
+        self._json(200, {"path": rel})
 
     def _structured_prompt(self, feature_id, params):
         """Build a precise child-LLM prompt from a feature id + params."""
