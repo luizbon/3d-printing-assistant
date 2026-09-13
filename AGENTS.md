@@ -81,6 +81,7 @@ figures mentioned earlier in the conversation — the user may have updated them
   quantization).
 - `/calib-calc` — E-steps, stepper-driver Vref, and acceleration distance — the three numbers
   tuned when calibrating printer hardware.
+- `/text-flip` — generate an exactly 180°-symmetric 3D ambigram (text flip) from a word.
 
 ## Ground Rules
 
