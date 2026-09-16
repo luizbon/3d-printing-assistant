@@ -12,10 +12,10 @@ locally through its Python API, then take that model through slicing and print t
 
 ## New machine?
 
-`data/` is gitignored and won't come with a fresh clone — see the root `README.md` for the
-one-time Bitwarden setup, then `scripts/bw-data-sync.sh pull` from the repo root. If the session's
-expired, run `scripts/bw-refresh-session.sh` yourself first (needs your master password
-interactively). After editing any file in `data/`, run `/sync-data` to push the change back.
+`data/` is gitignored and won't come with a fresh clone — it's symlinked into the Obsidian vault.
+See the root `README.md` for the one-time vault setup, then run
+`scripts/obsidian-vault-link.sh setup` from the repo root. After editing any file in `data/`,
+there's nothing further to do — the edit already landed in the vault.
 
 ## The Team
 
