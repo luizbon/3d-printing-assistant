@@ -241,6 +241,12 @@ class Handler(BaseHTTPRequestHandler):
         if not body.get("api_key"):
             self._json(400, {"error": "api_key is required"})
             return
+        if not body.get("model"):
+            self._json(400, {"error": "model is required"})
+            return
+        if backend_type == "openai-compatible" and not body.get("base_url"):
+            self._json(400, {"error": "base_url is required for openai-compatible backends"})
+            return
         label = body.get("label") or backend_type
         backend_id = body.get("id") or f"{label.lower().replace(' ', '-')}-{secrets.token_hex(3)}"
         backend = {

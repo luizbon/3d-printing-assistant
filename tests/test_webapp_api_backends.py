@@ -156,6 +156,16 @@ class TestOpenAICompatibleLoop(unittest.TestCase):
         exec_mock.assert_called_once_with("read_file", {"path": "data/README.md"}, Path("/tmp"))
 
 
+class TestOpenAICompatibleLoopBlankBaseUrl(unittest.TestCase):
+    def test_blank_base_url_returns_graceful_failure_instead_of_raising(self):
+        summary, files, log = backends.run_api_backend(
+            {"type": "openai-compatible", "api_key": "k", "base_url": "", "model": "m"},
+            "system", "prompt", Path("/tmp"),
+        )
+        self.assertIn("API request failed", summary)
+        self.assertEqual(files, [])
+
+
 class TestUnsupportedBackendType(unittest.TestCase):
     def test_returns_error_message(self):
         summary, files, log = backends.run_api_backend(

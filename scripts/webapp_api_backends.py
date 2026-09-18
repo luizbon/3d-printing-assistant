@@ -9,7 +9,6 @@ import json
 import os
 import stat
 import subprocess
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -36,7 +35,10 @@ def load_backends() -> List[dict]:
         return []
     if not isinstance(data, list):
         return []
-    return [b for b in data if isinstance(b, dict) and b.get("type") in VALID_TYPES]
+    return [
+        b for b in data
+        if isinstance(b, dict) and b.get("type") in VALID_TYPES and b.get("id")
+    ]
 
 
 def save_backends(backends: List[dict]) -> None:
@@ -214,7 +216,7 @@ def _run_anthropic_loop(backend: dict, system_prompt: str, prompt: str, repo_roo
         }
         try:
             response = _post_json("https://api.anthropic.com/v1/messages", headers, payload)
-        except (urllib.error.URLError, urllib.error.HTTPError) as exc:
+        except Exception as exc:
             return f"(API request failed: {exc})", [], "\n".join(log_parts)
         log_parts.append(json.dumps(response)[:1000])
         content = response.get("content", [])
@@ -259,7 +261,7 @@ def _run_openai_compatible_loop(backend: dict, system_prompt: str, prompt: str, 
         }
         try:
             response = _post_json(f"{base_url}/chat/completions", headers, payload)
-        except (urllib.error.URLError, urllib.error.HTTPError) as exc:
+        except Exception as exc:
             return f"(API request failed: {exc})", [], "\n".join(log_parts)
         log_parts.append(json.dumps(response)[:1000])
         choice = (response.get("choices") or [{}])[0]

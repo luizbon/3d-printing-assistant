@@ -1,3 +1,5 @@
+import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -163,6 +165,67 @@ class TestDoDeleteWithURLEncoding(unittest.TestCase):
         self.assertEqual(response_data["code"], 200)
         self.assertEqual(len(response_data["obj"]["backends"]), 0,
                         "After fix, URL-encoded ID should be decoded and backend deleted")
+
+
+class TestHandleBackendConfigPostValidation(unittest.TestCase):
+    """Test that _handle_backend_config_post rejects incomplete configs with
+    a 400, rather than silently persisting an empty base_url or model."""
+
+    def setUp(self):
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        config_dir = Path(self._tmpdir.name)
+        backends_file = config_dir / "ai-backends.json"
+        self.backends_patcher = mock.patch.object(
+            webapp_api_backends, "CONFIG_DIR", config_dir
+        )
+        self.backends_file_patcher = mock.patch.object(
+            webapp_api_backends, "BACKENDS_FILE", backends_file
+        )
+        self.backends_patcher.start()
+        self.backends_file_patcher.start()
+        self.addCleanup(self.backends_patcher.stop)
+        self.addCleanup(self.backends_file_patcher.stop)
+
+    def _post(self, body):
+        handler = webapp.Handler.__new__(webapp.Handler)
+        payload = json.dumps(body).encode()
+        handler.headers = {"Content-Length": str(len(payload))}
+        handler.rfile = io.BytesIO(payload)
+        response_data = {}
+
+        def mock_json(code, obj):
+            response_data["code"] = code
+            response_data["obj"] = obj
+
+        handler._json = mock_json
+        handler._handle_backend_config_post()
+        return response_data
+
+    def test_rejects_empty_base_url_for_openai_compatible(self):
+        response = self._post({
+            "type": "openai-compatible", "api_key": "sk-test",
+            "model": "m", "base_url": "",
+        })
+        self.assertEqual(response["code"], 400)
+        self.assertIn("base_url", response["obj"]["error"])
+        self.assertEqual(webapp_api_backends.load_backends(), [])
+
+    def test_rejects_empty_model(self):
+        response = self._post({
+            "type": "anthropic", "api_key": "sk-test", "model": "",
+        })
+        self.assertEqual(response["code"], 400)
+        self.assertIn("model", response["obj"]["error"])
+        self.assertEqual(webapp_api_backends.load_backends(), [])
+
+    def test_accepts_complete_openai_compatible_config(self):
+        response = self._post({
+            "type": "openai-compatible", "api_key": "sk-test",
+            "model": "m", "base_url": "https://api.example.com/v1",
+        })
+        self.assertEqual(response["code"], 200)
+        self.assertEqual(len(webapp_api_backends.load_backends()), 1)
 
 
 class TestRunChildDispatch(unittest.TestCase):

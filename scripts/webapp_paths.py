@@ -15,6 +15,6 @@ def resolve_repo_path(repo_root: Path, rel: str) -> Optional[Path]:
     escape the repo root (e.g. via `../` traversal or an absolute path)."""
     candidate = (repo_root / rel).resolve()
     root = repo_root.resolve()
-    if not str(candidate).startswith(str(root)):
+    if not candidate.is_relative_to(root):
         return None
     return candidate
