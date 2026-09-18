@@ -36,6 +36,11 @@
   pre { background: #010409; padding: 12px; border-radius: 6px; overflow: auto; max-height: 260px;
     font-size: 12px; white-space: pre-wrap; }
   .muted { color: #8b949e; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #1f2a37; color: #8b949e; margin-left: 6px; }
+  .backend-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #30363d; }
+  .backend-item button { background: #21262d; color: #f85149; border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
+  .backend-row { display: flex; gap: 8px; align-items: center; }
+  .gear-btn { padding: 8px 10px; background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -57,12 +62,39 @@
       </div>
       <div id="f-notes" class="notes" hidden></div>
       <div class="field">
-        <label for="engine">Agent</label>
-        <select id="engine">
-          <option value="pi">pi (deepseek)</option>
-          <option value="claude">claude</option>
-          <option value="agy">agy</option>
-        </select>
+        <label for="backend">Agent</label>
+        <div class="backend-row">
+          <select id="backend" style="flex:1;"></select>
+          <button type="button" id="backend-settings-toggle" class="gear-btn" title="Configure API backends">⚙</button>
+        </div>
+      </div>
+      <div id="backend-settings" class="notes" hidden>
+        <h3 style="margin-top:0;">API backends</h3>
+        <div id="backend-list"></div>
+        <div class="field">
+          <label for="bk-label">Label</label>
+          <input type="text" id="bk-label" placeholder="e.g. My Anthropic key">
+        </div>
+        <div class="field">
+          <label for="bk-type">Type</label>
+          <select id="bk-type">
+            <option value="anthropic">Anthropic</option>
+            <option value="openai-compatible">OpenAI-compatible</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="bk-model">Model</label>
+          <input type="text" id="bk-model" placeholder="e.g. claude-sonnet-5">
+        </div>
+        <div class="field" id="bk-base-url-field">
+          <label for="bk-base-url">Base URL</label>
+          <input type="text" id="bk-base-url" placeholder="https://api.example.com/v1">
+        </div>
+        <div class="field">
+          <label for="bk-api-key">API key</label>
+          <input type="password" id="bk-api-key" placeholder="sk-...">
+        </div>
+        <button class="primary" id="bk-add" type="button">Add backend</button>
       </div>
       <button class="primary" id="run">Run</button>
       <div class="result" id="result" hidden>
@@ -94,20 +126,109 @@
       const r = await fetch('/api/status?token=' + token);
       const d = await r.json();
       statusEl.textContent = d.running ? ('connected') : 'server down';
-      // populate the engine dropdown with availability
-      const sel = document.getElementById('engine');
-      const engines = d.engines || [];
-      sel.innerHTML = '';
-      engines.forEach(e => {
-        const o = document.createElement('option');
-        o.value = e.id;
-        o.textContent = e.label + (e.available ? '' : ' (not found)');
-        o.disabled = !e.available;
-        if (e.id === 'pi') o.selected = true;
-        sel.appendChild(o);
-      });
+      populateBackendSelect(d.backends || []);
     } catch { statusEl.textContent = 'disconnected'; }
   }
+
+  function populateBackendSelect(backends) {
+    const sel = document.getElementById('backend');
+    const previous = sel.value;
+    sel.innerHTML = '';
+    const groups = {
+      harness: {label: 'Installed on this computer', el: null},
+      api: {label: 'API', el: null},
+    };
+    backends.forEach(b => {
+      const g = groups[b.type] || groups.harness;
+      if (!g.el) {
+        g.el = document.createElement('optgroup');
+        g.el.label = g.label;
+        sel.appendChild(g.el);
+      }
+      const o = document.createElement('option');
+      o.value = b.id;
+      o.textContent = b.label + (b.available ? '' : ' (not found)');
+      o.disabled = !b.available;
+      g.el.appendChild(o);
+    });
+    if (previous && [...sel.options].some(o => o.value === previous)) {
+      sel.value = previous;
+    } else if (sel.options.length) {
+      sel.selectedIndex = 0;
+    }
+  }
+
+  const settingsToggle = document.getElementById('backend-settings-toggle');
+  const settingsPanel = document.getElementById('backend-settings');
+  const backendListEl = document.getElementById('backend-list');
+  const bkTypeEl = document.getElementById('bk-type');
+  const bkBaseUrlField = document.getElementById('bk-base-url-field');
+
+  settingsToggle.addEventListener('click', () => {
+    settingsPanel.hidden = !settingsPanel.hidden;
+    if (!settingsPanel.hidden) loadBackendList();
+  });
+
+  bkTypeEl.addEventListener('change', () => {
+    bkBaseUrlField.hidden = bkTypeEl.value !== 'openai-compatible';
+  });
+  bkBaseUrlField.hidden = bkTypeEl.value !== 'openai-compatible';
+
+  async function loadBackendList() {
+    try {
+      const r = await fetch('/api/backends/config?token=' + token);
+      const d = await r.json();
+      renderBackendList(d.backends || []);
+    } catch { backendListEl.textContent = 'failed to load backends'; }
+  }
+
+  function renderBackendList(list) {
+    backendListEl.innerHTML = '';
+    if (!list.length) {
+      backendListEl.innerHTML = '<div class="muted">No API backends configured yet.</div>';
+      return;
+    }
+    list.forEach(b => {
+      const row = document.createElement('div');
+      row.className = 'backend-item';
+      const label = document.createElement('span');
+      label.textContent = b.label + ' ';
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = b.type;
+      label.appendChild(badge);
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.onclick = async () => {
+        await fetch('/api/backends/config?token=' + token + '&id=' + encodeURIComponent(b.id), {method: 'DELETE'});
+        loadBackendList();
+        checkStatus();
+      };
+      row.appendChild(label);
+      row.appendChild(del);
+      backendListEl.appendChild(row);
+    });
+  }
+
+  document.getElementById('bk-add').addEventListener('click', async () => {
+    const label = document.getElementById('bk-label').value.trim();
+    const type = bkTypeEl.value;
+    const model = document.getElementById('bk-model').value.trim();
+    const baseUrl = document.getElementById('bk-base-url').value.trim();
+    const apiKey = document.getElementById('bk-api-key').value.trim();
+    if (!apiKey) { alert('API key is required'); return; }
+    const body = {label, type, model, api_key: apiKey};
+    if (type === 'openai-compatible') body.base_url = baseUrl;
+    await fetch('/api/backends/config?token=' + token, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    document.getElementById('bk-label').value = '';
+    document.getElementById('bk-api-key').value = '';
+    loadBackendList();
+    checkStatus();
+  });
 
   async function loadFeatures() {
     try {
@@ -190,7 +311,7 @@
     });
     const extra = document.getElementById('extra').value.trim();
     if (extra) params['extra_details'] = extra;
-    const engine = document.getElementById('engine').value || 'pi';
+    const backend = document.getElementById('backend').value || 'pi';
     runBtn.disabled = true;
     resultEl.hidden = false;
     summaryEl.textContent = 'working…';
@@ -200,7 +321,7 @@
       const r = await fetch('/api/run?token=' + token, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({feature: current.id, params, engine})
+        body: JSON.stringify({feature: current.id, params, backend})
       });
       const d = await r.json();
       summaryEl.textContent = d.summary || '(no summary)';
