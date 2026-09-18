@@ -29,6 +29,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts import webapp_paths
+
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
 FEATURES_FILE = UI_DIR / "features.json"
@@ -132,10 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             from urllib.parse import unquote
             rel = unquote(path[len("/api/files/"):])
             # The child reports repo-relative paths (e.g. models/foo.stl).
-            # Resolve against the repo root, but keep everything inside it.
-            candidate = (REPO_ROOT / rel).resolve()
-            root = REPO_ROOT.resolve()
-            if not str(candidate).startswith(str(root)):
+            candidate = webapp_paths.resolve_repo_path(REPO_ROOT, rel)
+            if candidate is None:
                 self._json(403, {"error": "path traversal"})
                 return
             if not candidate.exists() or not candidate.is_file():
