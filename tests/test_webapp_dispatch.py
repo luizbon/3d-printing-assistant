@@ -1,8 +1,168 @@
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.parse import quote, unquote
 
 from scripts import webapp
+from scripts import webapp_api_backends
+
+
+class TestDeleteBackendWithURLEncoding(unittest.TestCase):
+    """Test that query parameter parsing correctly handles URL-encoded backend IDs."""
+
+    def setUp(self):
+        """Set up mocked backends storage."""
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        config_dir = Path(self._tmpdir.name)
+        backends_file = config_dir / "ai-backends.json"
+
+        # Patch the backends module to use our temp directory
+        self.backends_patcher = mock.patch.object(
+            webapp_api_backends, "CONFIG_DIR", config_dir
+        )
+        self.backends_file_patcher = mock.patch.object(
+            webapp_api_backends, "BACKENDS_FILE", backends_file
+        )
+        self.backends_patcher.start()
+        self.backends_file_patcher.start()
+        self.addCleanup(self.backends_patcher.stop)
+        self.addCleanup(self.backends_file_patcher.stop)
+
+    def test_query_string_parsing_with_url_encoded_id_containing_parentheses(self):
+        """Test that URL-encoded query parameters are decoded before use."""
+        # Create a backend with special characters
+        backend_id = "my-backend-(test)-abc123"
+        backend = {
+            "id": backend_id,
+            "type": "anthropic",
+            "label": "My Backend (Test)",
+            "api_key": "sk-test",
+        }
+        webapp_api_backends.upsert_backend(backend)
+
+        # Verify backend exists
+        loaded = webapp_api_backends.load_backends()
+        self.assertEqual(len(loaded), 1)
+
+        # Simulate what the frontend does: URL-encode the backend ID
+        # encodeURIComponent("my-backend-(test)-abc123") => "my-backend-%28test%29-abc123"
+        encoded_id = quote(backend_id, safe="")
+        self.assertNotEqual(encoded_id, backend_id)  # Verify encoding happened
+        self.assertIn("%28", encoded_id)  # Verify '(' was encoded
+
+        # Build the query string as it comes from the HTTP request
+        query_string = f"id={encoded_id}"
+
+        # Parse the query string WITHOUT decoding (current buggy behavior)
+        params_buggy = dict(
+            p.split("=", 1) for p in query_string.split("&") if "=" in p
+        )
+        buggy_id = params_buggy.get("id", "")
+        self.assertEqual(buggy_id, encoded_id)
+
+        # Try to delete with the buggy ID (won't match actual ID)
+        remaining = webapp_api_backends.delete_backend(buggy_id)
+        # This should NOT delete anything since the encoded ID won't match
+        self.assertEqual(len(remaining), 1,
+                        "Without URL decoding, the delete fails to match the ID")
+
+        # Now parse WITH decoding (fixed behavior)
+        params_fixed = dict(
+            p.split("=", 1) for p in query_string.split("&") if "=" in p
+        )
+        fixed_id = unquote(params_fixed.get("id", ""))
+        self.assertEqual(fixed_id, backend_id)
+
+        # Try to delete with the fixed (decoded) ID (should succeed)
+        remaining = webapp_api_backends.delete_backend(fixed_id)
+        self.assertEqual(len(remaining), 0,
+                        "With URL decoding, the delete should succeed")
+
+    def test_query_string_parsing_with_url_encoded_id_containing_special_chars(self):
+        """Test URL decoding with various special characters."""
+        backend_id = "api-backend:prod_env-123"
+        backend = {
+            "id": backend_id,
+            "type": "anthropic",
+            "label": "API Backend: Prod Env",
+            "api_key": "sk-test",
+        }
+        webapp_api_backends.upsert_backend(backend)
+
+        # URL-encode the ID
+        encoded_id = quote(backend_id, safe="")
+        query_string = f"id={encoded_id}"
+
+        # Parse with decoding
+        params = dict(
+            p.split("=", 1) for p in query_string.split("&") if "=" in p
+        )
+        decoded_id = unquote(params.get("id", ""))
+        self.assertEqual(decoded_id, backend_id)
+
+        # Delete should succeed with decoded ID
+        remaining = webapp_api_backends.delete_backend(decoded_id)
+        self.assertEqual(len(remaining), 0)
+
+
+class TestDoDeleteWithURLEncoding(unittest.TestCase):
+    """Test do_DELETE method query parameter URL decoding."""
+
+    def setUp(self):
+        """Set up mocked backends storage."""
+        self._tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmpdir.cleanup)
+        config_dir = Path(self._tmpdir.name)
+        backends_file = config_dir / "ai-backends.json"
+
+        self.backends_patcher = mock.patch.object(
+            webapp_api_backends, "CONFIG_DIR", config_dir
+        )
+        self.backends_file_patcher = mock.patch.object(
+            webapp_api_backends, "BACKENDS_FILE", backends_file
+        )
+        self.backends_patcher.start()
+        self.backends_file_patcher.start()
+        self.addCleanup(self.backends_patcher.stop)
+        self.addCleanup(self.backends_file_patcher.stop)
+
+    def test_do_delete_correctly_handles_url_encoded_id(self):
+        """Test that do_DELETE decodes URL-encoded backend IDs before deletion."""
+        backend_id = "my-backend-(test)-xyz"
+        backend = {
+            "id": backend_id,
+            "type": "anthropic",
+            "label": "My Backend (Test)",
+            "api_key": "sk-test",
+        }
+        webapp_api_backends.upsert_backend(backend)
+
+        # Verify backend exists
+        self.assertEqual(len(webapp_api_backends.load_backends()), 1)
+
+        # Simulate HTTP request with URL-encoded ID in query string
+        # Frontend sends: DELETE /api/backends/config?id=my-backend-%28test%29-xyz
+        handler = webapp.Handler.__new__(webapp.Handler)
+        encoded_id = quote(backend_id, safe="")
+        handler.path = f"/api/backends/config?id={encoded_id}"
+
+        # Mock _authed to return True and _json to capture response
+        handler._authed = mock.Mock(return_value=True)
+        response_data = {}
+        def mock_json(code, obj):
+            response_data["code"] = code
+            response_data["obj"] = obj
+        handler._json = mock_json
+
+        # Call do_DELETE
+        handler.do_DELETE()
+
+        # With the fix, the backend should be deleted
+        self.assertEqual(response_data["code"], 200)
+        self.assertEqual(len(response_data["obj"]["backends"]), 0,
+                        "After fix, URL-encoded ID should be decoded and backend deleted")
 
 
 class TestRunChildDispatch(unittest.TestCase):

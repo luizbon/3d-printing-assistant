@@ -25,6 +25,7 @@ import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -186,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
-        backend_id = params.get("id", "")
+        backend_id = unquote(params.get("id", ""))
         if not backend_id:
             self._json(400, {"error": "id is required"})
             return
