@@ -1,7 +1,7 @@
-"""Registry of local AI CLI harnesses (pi, claude, agy) that scripts/webapp.py
-can drive as a child agent. Each harness knows how to detect its own
-executable, build its subprocess argv, and parse its own stdout convention
-into {"summary": str, "files": [str]}.
+"""Registry of local AI CLI harnesses (pi, claude, agy, cursor-agent) that
+scripts/webapp.py can drive as a child agent. Each harness knows how to
+detect its own executable, build its subprocess argv, and parse its own
+stdout convention into {"summary": str, "files": [str]}.
 
 Adding a new harness means adding one more Harness entry to HARNESSES — no
 other file needs to change.
@@ -72,6 +72,7 @@ _PI_EXECUTABLE = _resolve_executable(
 )
 _CLAUDE_EXECUTABLE = _resolve_executable("claude")
 _AGY_EXECUTABLE = _resolve_executable("agy")
+_CURSOR_AGENT_EXECUTABLE = _resolve_executable("cursor-agent")
 
 
 def _pi_build_cmd(executable: str, full_prompt: str) -> List[str]:
@@ -98,6 +99,18 @@ def _agy_build_cmd(executable: str, full_prompt: str) -> List[str]:
     return [
         executable, "-p=" + full_prompt, "--output-format", "json",
         "--dangerously-skip-permissions",
+    ]
+
+
+def _cursor_agent_build_cmd(executable: str, full_prompt: str) -> List[str]:
+    # Plain text output (no --output-format flag) rather than cursor-agent's
+    # own --output-format json: its exact JSON envelope is undocumented and
+    # unverified in this environment (no live auth available), whereas the
+    # model's final reply — which our own SYSTEM_PROMPT already asks to end
+    # with a {"summary", "files"} JSON blob — flows straight to stdout as
+    # text, extractable with the same from_text() every other harness uses.
+    return [
+        executable, "-p", "--force", "--trust", full_prompt,
     ]
 
 
@@ -171,6 +184,11 @@ def _agy_parse_output(stdout: str) -> Optional[dict]:
     return from_text(stdout)
 
 
+def _cursor_agent_parse_output(stdout: str) -> Optional[dict]:
+    """cursor-agent: plain text reply on stdout (no wrapping envelope)."""
+    return from_text(stdout)
+
+
 @dataclass(frozen=True)
 class Harness:
     id: str
@@ -188,6 +206,10 @@ HARNESSES: List[Harness] = [
     Harness("pi", "pi (deepseek)", _PI_EXECUTABLE, _pi_build_cmd, _pi_parse_output),
     Harness("claude", "claude", _CLAUDE_EXECUTABLE, _claude_build_cmd, _claude_parse_output),
     Harness("agy", "agy", _AGY_EXECUTABLE, _agy_build_cmd, _agy_parse_output),
+    Harness(
+        "cursor-agent", "cursor-agent", _CURSOR_AGENT_EXECUTABLE,
+        _cursor_agent_build_cmd, _cursor_agent_parse_output,
+    ),
 ]
 
 

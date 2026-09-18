@@ -63,6 +63,17 @@ class TestAgyParseOutput(unittest.TestCase):
         self.assertEqual(result, {"summary": "done", "files": []})
 
 
+class TestCursorAgentParseOutput(unittest.TestCase):
+    def test_extracts_summary_from_plain_text_reply(self):
+        stdout = 'Sure thing.\n{"summary": "done", "files": ["x.stl"]}\n'
+        result = harnesses._cursor_agent_parse_output(stdout)
+        self.assertEqual(result, {"summary": "done", "files": ["x.stl"]})
+
+    def test_returns_none_when_no_summary_found(self):
+        result = harnesses._cursor_agent_parse_output("Authentication required.")
+        self.assertIsNone(result)
+
+
 class TestBuildCmd(unittest.TestCase):
     def test_pi_build_cmd_includes_provider_and_model(self):
         cmd = harnesses._pi_build_cmd("pi", "do the thing")
@@ -80,13 +91,20 @@ class TestBuildCmd(unittest.TestCase):
         cmd = harnesses._agy_build_cmd("agy", "do the thing")
         self.assertIn("-p=do the thing", cmd)
 
+    def test_cursor_agent_build_cmd_includes_headless_flags(self):
+        cmd = harnesses._cursor_agent_build_cmd("cursor-agent", "do the thing")
+        self.assertIn("-p", cmd)
+        self.assertIn("--force", cmd)
+        self.assertIn("--trust", cmd)
+        self.assertEqual(cmd[-1], "do the thing")
+
 
 class TestDiscoverHarnesses(unittest.TestCase):
-    def test_reports_all_three_registered_harnesses(self):
+    def test_reports_all_registered_harnesses(self):
         with mock.patch.object(harnesses, "_is_available", return_value=True):
             found = harnesses.discover_harnesses()
         ids = {h["id"] for h in found}
-        self.assertEqual(ids, {"pi", "claude", "agy"})
+        self.assertEqual(ids, {"pi", "claude", "agy", "cursor-agent"})
         self.assertTrue(all(h["available"] for h in found))
 
     def test_reports_unavailable_when_not_on_path(self):
