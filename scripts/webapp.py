@@ -18,11 +18,9 @@ Dependencies: Python stdlib only (http.server, subprocess, json, secrets).
 """
 
 import argparse
-import glob
 import json
 import os
 import secrets
-import shutil
 import subprocess
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +31,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import webapp_paths
+from scripts import webapp_harnesses
 
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
@@ -40,36 +39,8 @@ FEATURES_FILE = UI_DIR / "features.json"
 
 TOKEN = secrets.token_urlsafe(24)
 
-# Default agent (overridable per-request via the UI dropdown).
-PROVIDER = os.environ.get("PI_PROVIDER", "deepseek")
-MODEL = os.environ.get("PI_MODEL", "deepseek-v4-pro")
-
-
-def _resolve_executable(name, nvm_glob=None):
-    """Find an executable on PATH, with an optional nvm fallback."""
-    found = shutil.which(name)
-    if found:
-        return found
-    if nvm_glob:
-        candidates = sorted(glob.glob(nvm_glob), reverse=True)
-        if candidates:
-            return candidates[0]
-    return name
-
-
-# Engine registry: name -> (executable, base argv, parse function).
-PI_EXECUTABLE = _resolve_executable(
-    "pi", str(Path.home() / ".nvm" / "versions" / "node" / "*" / "bin" / "pi")
-)
-CLAUDE_EXECUTABLE = _resolve_executable("claude")
-AGY_EXECUTABLE = _resolve_executable("agy")
-
-# The engine ids are also surfaced to the UI; each has a human label there.
-ENGINES = {
-    "pi": PI_EXECUTABLE,
-    "claude": CLAUDE_EXECUTABLE,
-    "agy": AGY_EXECUTABLE,
-}
+PROVIDER = webapp_harnesses.PI_PROVIDER
+MODEL = webapp_harnesses.PI_MODEL
 
 SYSTEM_PROMPT = (
     "You are the backend of a local 3D printing assistant web app. "
@@ -119,11 +90,7 @@ class Handler(BaseHTTPRequestHandler):
                 "running": True,
                 "provider": PROVIDER,
                 "model": MODEL,
-                "engines": [
-                    {"id": "pi", "label": "pi (deepseek)", "available": shutil.which(PI_EXECUTABLE) is not None or os.path.exists(PI_EXECUTABLE)},
-                    {"id": "claude", "label": "claude", "available": shutil.which(CLAUDE_EXECUTABLE) is not None or os.path.exists(CLAUDE_EXECUTABLE)},
-                    {"id": "agy", "label": "agy", "available": shutil.which(AGY_EXECUTABLE) is not None or os.path.exists(AGY_EXECUTABLE)},
-                ],
+                "engines": webapp_harnesses.discover_harnesses(),
             })
         elif path == "/api/features":
             try:
@@ -178,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
         params = body.get("params") or {}
         prompt = (body.get("prompt") or "").strip()
         engine = body.get("engine") or "pi"
-        if engine not in ENGINES:
+        if not webapp_harnesses.get_harness(engine):
             engine = "pi"
 
         if not feature_id and not prompt:
@@ -258,31 +225,10 @@ class Handler(BaseHTTPRequestHandler):
         return "\n".join(parts)
 
     def _run_child(self, prompt, engine="pi"):
-        """Run a child agent (pi/claude/agy) and return (summary, files, log)."""
+        """Run a local CLI harness and return (summary, files, log)."""
+        harness = webapp_harnesses.get_harness(engine) or webapp_harnesses.get_harness("pi")
         full_prompt = SYSTEM_PROMPT + "\n\nUser request: " + prompt
-        executable = ENGINES.get(engine, ENGINES["pi"])
-        if engine == "claude":
-            cmd = [
-                executable, "-p", "--output-format", "json",
-                "--dangerously-skip-permissions", full_prompt,
-            ]
-        elif engine == "agy":
-            # agy requires the prompt attached to -p=...
-            cmd = [
-                executable, "-p=" + full_prompt, "--output-format", "json",
-                "--dangerously-skip-permissions",
-            ]
-        else:  # pi
-            cmd = [
-                executable,
-                "--provider", PROVIDER,
-                "--model", MODEL,
-                "--mode", "json",
-                "-p",
-                "--no-approve",
-                "--session-id", "webapp-shared",
-                "--", full_prompt,
-            ]
+        cmd = harness.build_cmd(harness.executable, full_prompt)
         try:
             proc = subprocess.run(
                 cmd,
@@ -293,125 +239,14 @@ class Handler(BaseHTTPRequestHandler):
                 env={**os.environ, "PI_CODING_AGENT": "true"},
             )
             log = (proc.stdout or "") + "\n" + (proc.stderr or "")
-            result = self._parse_json(proc.stdout or "", engine)
+            result = harness.parse_output(proc.stdout or "")
             if result:
                 return result.get("summary", ""), result.get("files", []), log[-4000:]
             return "(child returned no structured result)", [], log[-4000:]
         except subprocess.TimeoutExpired:
             return "(timed out)", [], "child timed out after 600s"
         except FileNotFoundError:
-            return f"({engine} not found on PATH)", [], f"{engine} executable not found"
-
-    @staticmethod
-    def _parse_json(stdout, engine="pi"):
-        """Extract the final summary/files from a child agent's JSON output.
-
-        Each engine has a different convention:
-          - pi:     JSON Lines; final answer = last assistant text block
-                    carrying a `summary` object.
-          - claude: a single JSON ARRAY; final answer = last element's
-                    `result` (a JSON-encoded string).
-          - agy:    a single JSON object with `response` (a JSON string).
-
-        We normalize all three into a `{summary, files}` dict.
-        """
-        import json as _json
-
-        def from_text(text):
-            """Pull a {summary,files} object from a raw string (with or without
-            surrounding prose, markdown fences, or JSON-encoding)."""
-            if not isinstance(text, str):
-                return None
-            # Strip markdown code fences (```json ... ```) and trim whitespace.
-            stripped = text.strip()
-            # remove a leading ```json or ``` fence
-            for fence in ("```json", "```"):
-                if stripped.startswith(fence):
-                    stripped = stripped[len(fence):].lstrip("\n")
-                    break
-            if stripped.endswith("```"):
-                stripped = stripped[:-3].rstrip()
-            # Directly parse if the text is itself a JSON object.
-            try:
-                obj = _json.loads(stripped)
-                if isinstance(obj, dict) and "summary" in obj:
-                    return obj
-            except _json.JSONDecodeError:
-                pass
-            # Otherwise find the last '{' ... '}' substring.
-            start = stripped.rfind("{")
-            if start == -1:
-                return None
-            try:
-                obj = _json.loads(stripped[start:])
-            except _json.JSONDecodeError:
-                return None
-            if isinstance(obj, dict) and "summary" in obj:
-                return obj
-            return None
-
-        # --- agy: single object -------------------------------------------------
-        if engine == "agy":
-            try:
-                obj = _json.loads(stdout)
-            except _json.JSONDecodeError:
-                obj = None
-            if isinstance(obj, dict):
-                return from_text(obj.get("response")) or from_text(stdout)
-            return from_text(stdout)
-
-        # --- claude: single JSON array -----------------------------------------
-        candidates = []
-        if engine == "claude":
-            try:
-                doc = _json.loads(stdout)
-            except _json.JSONDecodeError:
-                doc = None
-            if isinstance(doc, list):
-                for ev in reversed(doc):
-                    if isinstance(ev, dict) and ev.get("type") == "result":
-                        r = from_text(ev.get("result"))
-                        if r:
-                            candidates.append(r)
-                        break
-            if candidates:
-                return candidates[-1]
-            return from_text(stdout)
-
-        # --- pi (and fallback): JSON Lines --------------------------------------
-        for line in stdout.splitlines():
-            line = line.strip()
-            if not line or line[0] != "{":
-                continue
-            try:
-                ev = _json.loads(line)
-            except _json.JSONDecodeError:
-                continue
-            if not isinstance(ev, dict):
-                continue
-            msgs = []
-            if isinstance(ev.get("message"), dict):
-                msgs.append(ev["message"])
-            if isinstance(ev.get("messages"), list):
-                msgs.extend(ev["messages"])
-            for m in msgs:
-                if not isinstance(m, dict) or m.get("role") != "assistant":
-                    continue
-                content = m.get("content")
-                if isinstance(content, str):
-                    blocks = [{"type": "text", "text": content}]
-                elif isinstance(content, list):
-                    blocks = content
-                else:
-                    continue
-                for block in blocks:
-                    if isinstance(block, dict) and block.get("type") == "text":
-                        r = from_text(block.get("text", ""))
-                        if r:
-                            candidates.append(r)
-        if candidates:
-            return candidates[-1]
-        return from_text(stdout)
+            return f"({harness.id} not found on PATH)", [], f"{harness.id} executable not found"
 
 
 def main():
