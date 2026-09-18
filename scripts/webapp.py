@@ -32,6 +32,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts import webapp_paths
 from scripts import webapp_harnesses
+from scripts import webapp_api_backends
 
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
@@ -86,12 +87,23 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(html)
         elif path == "/api/status":
+            harness_list = [
+                {"id": h["id"], "label": h["label"], "type": "harness", "available": h["available"]}
+                for h in webapp_harnesses.discover_harnesses()
+            ]
+            api_list = [
+                {"id": b["id"], "label": b.get("label", b["id"]), "type": "api", "available": True}
+                for b in webapp_api_backends.list_backends_redacted()
+            ]
             self._json(200, {
                 "running": True,
                 "provider": PROVIDER,
                 "model": MODEL,
                 "engines": webapp_harnesses.discover_harnesses(),
+                "backends": harness_list + api_list,
             })
+        elif path == "/api/backends/config":
+            self._json(200, {"backends": webapp_api_backends.list_backends_redacted()})
         elif path == "/api/features":
             try:
                 features = json.loads((FEATURES_FILE).read_text())
@@ -132,6 +144,10 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_upload()
             return
 
+        if path == "/api/backends/config":
+            self._handle_backend_config_post()
+            return
+
         if path != "/api/run":
             self._json(404, {"error": "not found"})
             return
@@ -144,9 +160,9 @@ class Handler(BaseHTTPRequestHandler):
         feature_id = body.get("feature")
         params = body.get("params") or {}
         prompt = (body.get("prompt") or "").strip()
-        engine = body.get("engine") or "pi"
-        if not webapp_harnesses.get_harness(engine):
-            engine = "pi"
+        backend_id = body.get("backend") or body.get("engine") or "pi"
+        if not (webapp_harnesses.get_harness(backend_id) or webapp_api_backends.get_backend(backend_id)):
+            backend_id = "pi"
 
         if not feature_id and not prompt:
             self._json(400, {"error": "feature or prompt is required"})
@@ -157,8 +173,25 @@ class Handler(BaseHTTPRequestHandler):
         else:
             full_prompt = prompt
 
-        summary, files, log = self._run_child(full_prompt, engine)
+        summary, files, log = self._run_child(full_prompt, backend_id)
         self._json(200, {"summary": summary, "files": files, "log": log})
+
+    def do_DELETE(self):
+        if not self._authed():
+            self._json(403, {"error": "unauthorized"})
+            return
+        path = self.path.split("?", 1)[0]
+        if path != "/api/backends/config":
+            self._json(404, {"error": "not found"})
+            return
+        qs = self.path.split("?", 1)[1] if "?" in self.path else ""
+        params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
+        backend_id = params.get("id", "")
+        if not backend_id:
+            self._json(400, {"error": "id is required"})
+            return
+        remaining = webapp_api_backends.delete_backend(backend_id)
+        self._json(200, {"backends": remaining})
 
     def _handle_upload(self):
         """Save a base64-encoded image to models/uploads and return its path."""
@@ -193,6 +226,34 @@ class Handler(BaseHTTPRequestHandler):
         rel = f"models/uploads/{safe_name}"
         self._json(200, {"path": rel})
 
+    def _handle_backend_config_post(self):
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._json(400, {"error": "invalid JSON"})
+            return
+        backend_type = body.get("type")
+        if backend_type not in webapp_api_backends.VALID_TYPES:
+            self._json(400, {"error": f"type must be one of {sorted(webapp_api_backends.VALID_TYPES)}"})
+            return
+        if not body.get("api_key"):
+            self._json(400, {"error": "api_key is required"})
+            return
+        label = body.get("label") or backend_type
+        backend_id = body.get("id") or f"{label.lower().replace(' ', '-')}-{secrets.token_hex(3)}"
+        backend = {
+            "id": backend_id,
+            "type": backend_type,
+            "label": label,
+            "model": body.get("model", ""),
+            "api_key": body["api_key"],
+        }
+        if backend_type == "openai-compatible":
+            backend["base_url"] = body.get("base_url", "")
+        redacted = webapp_api_backends.upsert_backend(backend)
+        self._json(200, {"backends": redacted})
+
     def _structured_prompt(self, feature_id, params):
         """Build a precise child-LLM prompt from a feature id + params."""
         # Find the feature's label/description in the catalog.
@@ -224,9 +285,19 @@ class Handler(BaseHTTPRequestHandler):
             )
         return "\n".join(parts)
 
-    def _run_child(self, prompt, engine="pi"):
-        """Run a local CLI harness and return (summary, files, log)."""
-        harness = webapp_harnesses.get_harness(engine) or webapp_harnesses.get_harness("pi")
+    def _run_child(self, prompt, backend_id="pi"):
+        """Run either a local CLI harness or a configured API backend and
+        return (summary, files, log)."""
+        harness = webapp_harnesses.get_harness(backend_id)
+        if harness:
+            return self._run_harness(harness, prompt)
+        backend = webapp_api_backends.get_backend(backend_id)
+        if backend:
+            full_prompt = SYSTEM_PROMPT
+            return webapp_api_backends.run_api_backend(backend, full_prompt, prompt, REPO_ROOT)
+        return f"(unknown backend: {backend_id})", [], ""
+
+    def _run_harness(self, harness, prompt):
         full_prompt = SYSTEM_PROMPT + "\n\nUser request: " + prompt
         cmd = harness.build_cmd(harness.executable, full_prompt)
         try:
