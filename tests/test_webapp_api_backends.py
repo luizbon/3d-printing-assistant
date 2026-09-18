@@ -64,5 +64,105 @@ class TestBackendConfigStorage(unittest.TestCase):
         self.assertIsNone(backends.get_backend("nonexistent"))
 
 
+class TestExecuteTool(unittest.TestCase):
+    def test_unknown_tool_returns_error_string(self):
+        result = backends._execute_tool("nope", {}, Path("/tmp"))
+        self.assertIn("unknown tool", result)
+
+    def test_read_file_blocks_path_traversal(self):
+        result = backends._tool_read_file("../../etc/passwd", Path("/tmp/some/repo"))
+        self.assertIn("escapes repo root", result)
+
+
+class TestAnthropicLoop(unittest.TestCase):
+    def test_immediate_final_json_response(self):
+        response = {"content": [{"type": "text", "text": '{"summary": "done", "files": []}'}]}
+        with mock.patch.object(backends, "_post_json", return_value=response):
+            summary, files, log = backends.run_api_backend(
+                {"type": "anthropic", "api_key": "k", "model": "claude-sonnet-5"},
+                "system prompt", "do the thing", Path("/tmp"),
+            )
+        self.assertEqual(summary, "done")
+        self.assertEqual(files, [])
+
+    def test_one_round_of_tool_use_before_final_json(self):
+        tool_call_response = {
+            "content": [
+                {"type": "tool_use", "id": "t1", "name": "bash_execute", "input": {"command": "echo hi"}},
+            ]
+        }
+        final_response = {"content": [{"type": "text", "text": '{"summary": "done", "files": ["a.stl"]}'}]}
+        with mock.patch.object(backends, "_post_json", side_effect=[tool_call_response, final_response]), \
+             mock.patch.object(backends, "_execute_tool", return_value="hi\n") as exec_mock:
+            summary, files, log = backends.run_api_backend(
+                {"type": "anthropic", "api_key": "k"}, "system", "prompt", Path("/tmp"),
+            )
+        self.assertEqual(summary, "done")
+        self.assertEqual(files, ["a.stl"])
+        exec_mock.assert_called_once_with("bash_execute", {"command": "echo hi"}, Path("/tmp"))
+
+    def test_iteration_cap_exceeded_returns_failure_message(self):
+        tool_call_response = {
+            "content": [
+                {"type": "tool_use", "id": "t1", "name": "bash_execute", "input": {"command": "echo hi"}},
+            ]
+        }
+        with mock.patch.object(backends, "_post_json", return_value=tool_call_response), \
+             mock.patch.object(backends, "_execute_tool", return_value="hi\n"):
+            summary, files, log = backends.run_api_backend(
+                {"type": "anthropic", "api_key": "k"}, "system", "prompt", Path("/tmp"),
+            )
+        self.assertIn("no structured result after", summary)
+        self.assertEqual(files, [])
+
+
+class TestOpenAICompatibleLoop(unittest.TestCase):
+    def test_immediate_final_json_response(self):
+        response = {
+            "choices": [{"message": {"role": "assistant", "content": '{"summary": "done", "files": []}'}}]
+        }
+        with mock.patch.object(backends, "_post_json", return_value=response):
+            summary, files, log = backends.run_api_backend(
+                {
+                    "type": "openai-compatible", "api_key": "k",
+                    "base_url": "https://api.example.com/v1", "model": "m",
+                },
+                "system", "prompt", Path("/tmp"),
+            )
+        self.assertEqual(summary, "done")
+
+    def test_one_round_of_tool_use_before_final_json(self):
+        tool_call_response = {
+            "choices": [{
+                "message": {
+                    "role": "assistant", "content": None,
+                    "tool_calls": [{
+                        "id": "c1",
+                        "function": {"name": "read_file", "arguments": '{"path": "data/README.md"}'},
+                    }],
+                }
+            }]
+        }
+        final_response = {
+            "choices": [{"message": {"role": "assistant", "content": '{"summary": "done", "files": []}'}}]
+        }
+        with mock.patch.object(backends, "_post_json", side_effect=[tool_call_response, final_response]), \
+             mock.patch.object(backends, "_execute_tool", return_value="file contents") as exec_mock:
+            summary, files, log = backends.run_api_backend(
+                {"type": "openai-compatible", "api_key": "k", "base_url": "https://api.example.com/v1"},
+                "system", "prompt", Path("/tmp"),
+            )
+        self.assertEqual(summary, "done")
+        exec_mock.assert_called_once_with("read_file", {"path": "data/README.md"}, Path("/tmp"))
+
+
+class TestUnsupportedBackendType(unittest.TestCase):
+    def test_returns_error_message(self):
+        summary, files, log = backends.run_api_backend(
+            {"type": "bogus", "api_key": "k"}, "system", "prompt", Path("/tmp"),
+        )
+        self.assertIn("unsupported backend type", summary)
+
+
 if __name__ == "__main__":
     unittest.main()
