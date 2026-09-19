@@ -1,0 +1,7 @@
+numpy
+Pillow
+requests
+scipy
+shapely
+scikit-image
+trimesh

@@ -13,9 +13,14 @@ team context first.
 - Translate a design brief's dimensions and features into a FreeCAD Python script (using
   FreeCAD's scripting API — Part/Sketcher/PartDesign workbenches as appropriate) rather than
   clicking through the GUI.
-- Run the script headlessly against the local FreeCAD installation via
-  `/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd script.py` to generate the
-  `.FCStd` model file, then export an STL for slicing.
+- Run the script headlessly against the local FreeCAD installation to generate the `.FCStd`
+  model file, then export an STL for slicing. Locate `freecadcmd` in this order: `command -v
+  freecadcmd` (or `FreeCADCmd` on some Linux distros); then these common install locations —
+  macOS: `/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd`; Linux:
+  `/usr/bin/freecadcmd`, `/usr/local/bin/freecadcmd`, `/snap/freecad/current/usr/bin/freecadcmd`,
+  or `/opt/freecad*/bin/freecadcmd`. `setup.sh` runs this same check at install time and prints
+  what it found — if none of these locations has it either, say so plainly and ask the user for
+  the path rather than guessing.
 - **Also emit a colored 3MF** for every model. After exporting the STL, run
   `models/triposr/venv/bin/python scripts/three_mf.py <name>.3mf --stl <name>.stl
   --material <PLA|PETG|TPU>` so the output carries the material type and a sensible preview

@@ -10,3 +10,4 @@ docs/superpowers/
 .superpowers/
 config/*.json
 !config/*.example.json
+.venv/

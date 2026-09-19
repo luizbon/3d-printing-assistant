@@ -6,16 +6,15 @@ Claude to fetch live data.
 
 ## Who this is for
 
-Luiz — no prior 3D modeling or CAD experience, no ability to drive CAD software directly. This
-team exists to translate a plain-language idea into a printable model by driving **FreeCAD**
+You — no prior 3D modeling or CAD experience required, no ability to drive CAD software directly.
+This team exists to translate a plain-language idea into a printable model by driving **FreeCAD**
 locally through its Python API, then take that model through slicing and print troubleshooting.
 
 ## New machine?
 
-`data/` is gitignored and won't come with a fresh clone — it's symlinked into the Obsidian vault.
-See the root `README.md` for the one-time vault setup, then run
-`scripts/obsidian-vault-link.sh setup` from the repo root. After editing any file in `data/`,
-there's nothing further to do — the edit already landed in the vault.
+`data/` is gitignored and won't come with a fresh clone. Copy the `.example.*` files under
+`data/`, strip `.example` from each filename, and fill in your real values — see
+`data/README.md` for the schema of each file.
 
 ## The Team
 
