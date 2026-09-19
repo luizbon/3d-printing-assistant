@@ -8,13 +8,30 @@
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #0d1117; color: #c9d1d9; }
-  header { padding: 14px 20px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: baseline; gap: 16px; }
+  header { padding: 10px 20px; background: #161b22; border-bottom: 1px solid #30363d; display: flex;
+    align-items: center; gap: 16px; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 18px; }
   #status { font-size: 12px; color: #8b949e; }
-  #agent-bar { max-width: 1000px; margin: 16px auto 0; padding: 0 20px; }
-  #agent-bar .field { margin: 0; }
-  #agent-bar .field label { font-size: 11px; text-transform: uppercase; color: #8b949e; }
-  #agent-bar #backend-settings { max-width: 460px; }
+  .header-spacer { flex: 1; min-width: 8px; }
+  .pill-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pill { display: flex; align-items: center; gap: 6px; background: #0d1117; border: 1px solid #30363d;
+    border-radius: 999px; padding: 5px 10px 5px 9px; }
+  .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #3fb950; flex: none; }
+  .pill .dot.off { background: #6e7681; }
+  .pill .dot.warn { background: #d29922; }
+  .pill select { background: transparent; border: 0; color: #c9d1d9; font: inherit; font-size: 12px;
+    padding: 0; margin: 0; max-width: 180px; }
+  .pill select:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; border-radius: 4px; }
+  .icon-btn { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 50%; color: #c9d1d9; cursor: pointer;
+    font-size: 13px; flex: none; }
+  .icon-btn:focus-visible { outline: 2px solid #58a6ff; outline-offset: 2px; }
+  #settings-panel { max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+  #settings-panel .notes { max-width: 480px; }
+  .settings-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .settings-tab { background: transparent; border: 0; border-bottom: 2px solid transparent; color: #8b949e;
+    font: inherit; font-size: 13px; padding: 6px 4px; cursor: pointer; }
+  .settings-tab.active { color: #c9d1d9; border-bottom-color: #58a6ff; }
   main { max-width: 1000px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
   @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
   #catalog { border-right: 1px solid #30363d; padding-right: 16px; }
@@ -43,25 +60,64 @@
   .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #1f2a37; color: #8b949e; margin-left: 6px; }
   .backend-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #30363d; }
   .backend-item button { background: #21262d; color: #f85149; border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
-  .backend-row { display: flex; gap: 8px; align-items: center; }
-  .gear-btn { padding: 8px 10px; background: #161b22; color: #c9d1d9; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; }
+  .backend-item button.neutral { color: #c9d1d9; }
 </style>
 </head>
 <body>
 <header>
   <h1>3D Printing Assistant</h1>
   <div id="status">checking…</div>
-</header>
-<div id="agent-bar">
-  <div class="field">
-    <label for="backend">Agent</label>
-    <div class="backend-row">
-      <select id="backend" style="flex:1;"></select>
-      <button type="button" id="backend-settings-toggle" class="gear-btn" title="Configure API backends">⚙</button>
-    </div>
+  <div class="header-spacer"></div>
+  <div class="pill-group">
+    <span class="pill" title="Printer profile">
+      <span class="dot off" id="printer-dot"></span>
+      <select id="printer-select" aria-label="Printer profile"></select>
+    </span>
+    <span class="pill" title="Agent">
+      <span class="dot" id="agent-dot"></span>
+      <select id="backend" aria-label="Agent"></select>
+    </span>
+    <button type="button" id="settings-toggle" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
   </div>
-  <div id="backend-settings" class="notes" hidden>
-    <h3 style="margin-top:0;">API backends</h3>
+</header>
+<div id="settings-panel" hidden>
+  <div class="settings-tabs">
+    <button type="button" class="settings-tab active" data-tab="printers">Printer profiles</button>
+    <button type="button" class="settings-tab" data-tab="agents">Agents</button>
+  </div>
+  <div id="settings-tab-printers" class="settings-tab-content notes">
+    <div id="printer-list"></div>
+    <div class="field">
+      <label for="pp-label">Label</label>
+      <input type="text" id="pp-label" placeholder="e.g. Ender 3">
+    </div>
+    <div class="field">
+      <label for="pp-printer">Printer</label>
+      <input type="text" id="pp-printer" placeholder="e.g. Creality Ender 3">
+    </div>
+    <div class="field">
+      <label for="pp-build-volume">Build volume</label>
+      <input type="text" id="pp-build-volume" placeholder="e.g. 220 x 220 x 250 mm">
+    </div>
+    <div class="field">
+      <label for="pp-nozzle">Nozzle size</label>
+      <input type="text" id="pp-nozzle" placeholder="e.g. 0.4mm">
+    </div>
+    <div class="field">
+      <label for="pp-materials">Materials on hand</label>
+      <input type="text" id="pp-materials" placeholder="e.g. PLA, PETG">
+    </div>
+    <div class="field">
+      <label for="pp-slicer">Slicer</label>
+      <input type="text" id="pp-slicer" placeholder="e.g. PrusaSlicer">
+    </div>
+    <div class="field">
+      <label for="pp-notes">Notes</label>
+      <textarea id="pp-notes" rows="2" placeholder="Quirks, calibration status, known issues…"></textarea>
+    </div>
+    <button class="primary" id="pp-save" type="button">Save profile</button>
+  </div>
+  <div id="settings-tab-agents" class="settings-tab-content notes" hidden>
     <div id="backend-list"></div>
     <div class="field">
       <label for="bk-label">Label</label>
@@ -127,6 +183,9 @@
   let features = [];
   let current = null;
 
+  const agentDotEl = document.getElementById('agent-dot');
+  const printerDotEl = document.getElementById('printer-dot');
+
   async function checkStatus() {
     try {
       const r = await fetch('/api/status?token=' + token);
@@ -162,17 +221,86 @@
     } else if (sel.options.length) {
       sel.selectedIndex = 0;
     }
+    updateAgentDot();
   }
 
-  const settingsToggle = document.getElementById('backend-settings-toggle');
-  const settingsPanel = document.getElementById('backend-settings');
+  function updateAgentDot() {
+    const sel = document.getElementById('backend');
+    const opt = sel.selectedOptions[0];
+    agentDotEl.className = 'dot' + (opt && !opt.disabled ? '' : ' off');
+  }
+  document.getElementById('backend').addEventListener('change', updateAgentDot);
+
+  // --- printer profile selector (header pill) -------------------------------
+  async function loadPrinterStatus() {
+    try {
+      const r = await fetch('/api/printer-profiles?token=' + token);
+      const d = await r.json();
+      populatePrinterSelect(d.profiles || [], d.active_id);
+    } catch { printerDotEl.className = 'dot off'; }
+  }
+
+  function populatePrinterSelect(list, activeId) {
+    const sel = document.getElementById('printer-select');
+    sel.innerHTML = '';
+    if (!list.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = 'No printer profiles yet';
+      sel.appendChild(o);
+      printerDotEl.className = 'dot off';
+      return;
+    }
+    if (!activeId) {
+      // Never let the browser's "select the first option by default"
+      // behavior show a profile as chosen before it's actually active —
+      // re-picking an already-displayed option fires no change event, so
+      // that would leave no way to activate a first/only profile.
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Select a profile…';
+      sel.appendChild(placeholder);
+    }
+    list.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.label;
+      if (p.id === activeId) o.selected = true;
+      sel.appendChild(o);
+    });
+    printerDotEl.className = 'dot' + (activeId ? '' : ' warn');
+  }
+
+  document.getElementById('printer-select').addEventListener('change', async (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    await fetch('/api/printer-profiles/activate?token=' + token, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id})
+    });
+    loadPrinterStatus();
+  });
+
+  // --- unified settings panel: tabs + toggle ---------------------------------
+  const settingsToggle = document.getElementById('settings-toggle');
+  const settingsPanel = document.getElementById('settings-panel');
   const backendListEl = document.getElementById('backend-list');
   const bkTypeEl = document.getElementById('bk-type');
   const bkBaseUrlField = document.getElementById('bk-base-url-field');
 
   settingsToggle.addEventListener('click', () => {
     settingsPanel.hidden = !settingsPanel.hidden;
-    if (!settingsPanel.hidden) loadBackendList();
+    if (!settingsPanel.hidden) { loadBackendList(); loadPrinterProfileList(); }
+  });
+
+  document.querySelectorAll('.settings-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.settings-tab-content').forEach(c => c.hidden = true);
+      document.getElementById('settings-tab-' + tab.dataset.tab).hidden = false;
+    });
   });
 
   bkTypeEl.addEventListener('change', () => {
@@ -234,6 +362,96 @@
     document.getElementById('bk-api-key').value = '';
     loadBackendList();
     checkStatus();
+  });
+
+  // --- printer profile management (settings panel tab) -----------------------
+  const printerListEl = document.getElementById('printer-list');
+  let editingProfileId = null;
+  const PP_FIELD_IDS = ['pp-label', 'pp-printer', 'pp-build-volume', 'pp-nozzle', 'pp-materials', 'pp-slicer', 'pp-notes'];
+
+  async function loadPrinterProfileList() {
+    try {
+      const r = await fetch('/api/printer-profiles?token=' + token);
+      const d = await r.json();
+      renderPrinterProfileList(d.profiles || [], d.active_id);
+    } catch { printerListEl.textContent = 'failed to load printer profiles'; }
+  }
+
+  function renderPrinterProfileList(list, activeId) {
+    printerListEl.innerHTML = '';
+    if (!list.length) {
+      printerListEl.innerHTML = '<div class="muted">No printer profiles yet.</div>';
+      return;
+    }
+    list.forEach(p => {
+      const row = document.createElement('div');
+      row.className = 'backend-item';
+      const label = document.createElement('span');
+      label.textContent = p.label + ' ';
+      if (p.id === activeId) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = 'active';
+        label.appendChild(badge);
+      }
+      const actions = document.createElement('span');
+      const editBtn = document.createElement('button');
+      editBtn.textContent = 'Edit';
+      editBtn.className = 'neutral';
+      editBtn.style.marginRight = '6px';
+      editBtn.onclick = () => fillPrinterForm(p);
+      const delBtn = document.createElement('button');
+      delBtn.textContent = 'Delete';
+      delBtn.onclick = async () => {
+        await fetch('/api/printer-profiles?token=' + token + '&id=' + encodeURIComponent(p.id), {method: 'DELETE'});
+        loadPrinterProfileList();
+        loadPrinterStatus();
+      };
+      actions.appendChild(editBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(label);
+      row.appendChild(actions);
+      printerListEl.appendChild(row);
+    });
+  }
+
+  function fillPrinterForm(p) {
+    editingProfileId = p.id;
+    document.getElementById('pp-label').value = p.label || '';
+    document.getElementById('pp-printer').value = p.printer || '';
+    document.getElementById('pp-build-volume').value = p.build_volume || '';
+    document.getElementById('pp-nozzle').value = p.nozzle_size || '';
+    document.getElementById('pp-materials').value = p.materials || '';
+    document.getElementById('pp-slicer').value = p.slicer || '';
+    document.getElementById('pp-notes').value = p.notes || '';
+  }
+
+  function clearPrinterForm() {
+    editingProfileId = null;
+    PP_FIELD_IDS.forEach(id => { document.getElementById(id).value = ''; });
+  }
+
+  document.getElementById('pp-save').addEventListener('click', async () => {
+    const label = document.getElementById('pp-label').value.trim();
+    if (!label) { alert('Label is required'); return; }
+    const body = {
+      label,
+      printer: document.getElementById('pp-printer').value.trim(),
+      build_volume: document.getElementById('pp-build-volume').value.trim(),
+      nozzle_size: document.getElementById('pp-nozzle').value.trim(),
+      materials: document.getElementById('pp-materials').value.trim(),
+      slicer: document.getElementById('pp-slicer').value.trim(),
+      notes: document.getElementById('pp-notes').value.trim(),
+    };
+    if (editingProfileId) body.id = editingProfileId;
+    await fetch('/api/printer-profiles?token=' + token, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)
+    });
+    clearPrinterForm();
+    loadPrinterProfileList();
+    loadPrinterStatus();
   });
 
   async function loadFeatures() {
@@ -347,6 +565,7 @@
   });
 
   checkStatus();
+  loadPrinterStatus();
   loadFeatures();
 
   // --- image drag-drop + paste: fill file-type fields ---------------------

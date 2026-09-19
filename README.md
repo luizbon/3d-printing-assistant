@@ -40,12 +40,13 @@ Then either:
   detected local CLI, or an API backend you've configured via the gear icon) and pick a feature
   from the sidebar.
 
-**Set up your printer profile** — `setup.sh` created `data/printer-profile.md` from a template
-with placeholder values. Either edit it directly (printer model, build volume, nozzle size,
-materials on hand, slicer — see `data/README.md` for the exact fields), or just ask Claude Code
-"help me set up my printer profile" and it'll ask you for each value and write the file itself.
-`data/projects.json` (your model log) works the same way and needs no setup — agents append to
-it as you build things.
+**Set up your printer profile** — the web UI's printer-profile pill (top right) manages one or
+more named profiles; picking one from the dropdown makes it the active profile every agent
+reads. If you're not using the web UI, `setup.sh` also created `data/printer-profile.md` from a
+template with placeholder values — edit it directly (see `data/README.md` for the fields), or
+ask Claude Code "help me set up my printer profile" and it'll ask you for each value and write
+the file itself. `data/projects.json` (your model log) works the same way and needs no setup —
+agents append to it as you build things.
 
 ## Windows
 

@@ -34,6 +34,7 @@ if str(REPO_ROOT) not in sys.path:
 from scripts import webapp_paths
 from scripts import webapp_harnesses
 from scripts import webapp_api_backends
+from scripts import webapp_printer_profiles
 
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
@@ -105,6 +106,11 @@ class Handler(BaseHTTPRequestHandler):
             })
         elif path == "/api/backends/config":
             self._json(200, {"backends": webapp_api_backends.list_backends_redacted()})
+        elif path == "/api/printer-profiles":
+            self._json(200, {
+                "profiles": webapp_printer_profiles.load_profiles(),
+                "active_id": webapp_printer_profiles.get_active_id(),
+            })
         elif path == "/api/features":
             try:
                 features = json.loads((FEATURES_FILE).read_text())
@@ -149,6 +155,14 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_backend_config_post()
             return
 
+        if path == "/api/printer-profiles":
+            self._handle_printer_profile_post()
+            return
+
+        if path == "/api/printer-profiles/activate":
+            self._handle_printer_profile_activate()
+            return
+
         if path != "/api/run":
             self._json(404, {"error": "not found"})
             return
@@ -182,17 +196,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json(403, {"error": "unauthorized"})
             return
         path = self.path.split("?", 1)[0]
-        if path != "/api/backends/config":
+        if path not in ("/api/backends/config", "/api/printer-profiles"):
             self._json(404, {"error": "not found"})
             return
         qs = self.path.split("?", 1)[1] if "?" in self.path else ""
         params = dict(p.split("=", 1) for p in qs.split("&") if "=" in p)
-        backend_id = unquote(params.get("id", ""))
-        if not backend_id:
+        item_id = unquote(params.get("id", ""))
+        if not item_id:
             self._json(400, {"error": "id is required"})
             return
-        remaining = webapp_api_backends.delete_backend(backend_id)
-        self._json(200, {"backends": remaining})
+        if path == "/api/backends/config":
+            remaining = webapp_api_backends.delete_backend(item_id)
+            self._json(200, {"backends": remaining})
+        else:
+            remaining = webapp_printer_profiles.delete_profile(item_id)
+            self._json(200, {"profiles": remaining, "active_id": webapp_printer_profiles.get_active_id()})
 
     def _handle_upload(self):
         """Save a base64-encoded image to models/uploads and return its path."""
@@ -260,6 +278,47 @@ class Handler(BaseHTTPRequestHandler):
             backend["base_url"] = body.get("base_url", "")
         redacted = webapp_api_backends.upsert_backend(backend)
         self._json(200, {"backends": redacted})
+
+    def _handle_printer_profile_post(self):
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._json(400, {"error": "invalid JSON"})
+            return
+        label = (body.get("label") or "").strip()
+        if not label:
+            self._json(400, {"error": "label is required"})
+            return
+        profile_id = body.get("id") or f"{label.lower().replace(' ', '-')}-{secrets.token_hex(3)}"
+        profile = {"id": profile_id, "label": label}
+        for field in webapp_printer_profiles.FIELDS:
+            profile[field] = body.get(field, "")
+        profiles = webapp_printer_profiles.upsert_profile(profile)
+        # Keep printer-profile.md in sync if the edited profile is the active one.
+        if webapp_printer_profiles.get_active_id() == profile_id:
+            webapp_printer_profiles.activate_profile(profile_id)
+        self._json(200, {"profiles": profiles, "active_id": webapp_printer_profiles.get_active_id()})
+
+    def _handle_printer_profile_activate(self):
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._json(400, {"error": "invalid JSON"})
+            return
+        profile_id = body.get("id")
+        if not profile_id:
+            self._json(400, {"error": "id is required"})
+            return
+        activated = webapp_printer_profiles.activate_profile(profile_id)
+        if activated is None:
+            self._json(404, {"error": "no such profile"})
+            return
+        self._json(200, {
+            "profiles": webapp_printer_profiles.load_profiles(),
+            "active_id": webapp_printer_profiles.get_active_id(),
+        })
 
     def _structured_prompt(self, feature_id, params):
         """Build a precise child-LLM prompt from a feature id + params."""
