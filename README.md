@@ -33,15 +33,19 @@ local AI CLI (reporting what it finds either way), and creates your real `data/`
 tracked `.example.*` templates.
 
 Then either:
-- **Use Claude Code directly** — open this repo in Claude Code and use the `/checkup`,
-  `/new-model`, and other workflow commands listed in `AGENTS.md`.
+- **Use Claude Code directly** — open this repo in Claude Code and use `/new-model` and the
+  other workflow commands listed in `AGENTS.md`.
 - **Use the web UI** — `.venv/bin/python3 scripts/webapp.py`, then open the printed
   `http://127.0.0.1:8799/?token=...` URL. Pick an agent from the dropdown at the top (any
   detected local CLI, or an API backend you've configured via the gear icon) and pick a feature
   from the sidebar.
 
-Fill in `data/printer-profile.md` and `data/projects.json` with your real printer/material
-details and model log — `data/README.md` documents the schema for each.
+**Set up your printer profile** — `setup.sh` created `data/printer-profile.md` from a template
+with placeholder values. Either edit it directly (printer model, build volume, nozzle size,
+materials on hand, slicer — see `data/README.md` for the exact fields), or just ask Claude Code
+"help me set up my printer profile" and it'll ask you for each value and write the file itself.
+`data/projects.json` (your model log) works the same way and needs no setup — agents append to
+it as you build things.
 
 ## Windows
 

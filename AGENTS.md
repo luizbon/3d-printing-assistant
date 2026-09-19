@@ -28,8 +28,8 @@ locally through its Python API, then take that model through slicing and print t
 You (the main Claude Code session) act as the coordinator: read the user's request, decide which
 specialist(s) apply, dispatch to them via the Agent tool, and synthesize their findings into one
 coherent answer. Don't dispatch a specialist for questions a single read of `data/` can answer
-directly — reserve delegation for genuine specialist work or when running multiple in parallel
-saves real time (e.g. a full `/checkup`).
+directly — reserve delegation for genuine specialist work or when running multiple specialists in
+parallel saves real time.
 
 ## Data Conventions
 
@@ -47,20 +47,8 @@ figures mentioned earlier in the conversation — the user may have updated them
 
 ## Workflow Commands
 
-- `/checkup` — full team review: status of every project in `projects.json`, any FreeCAD models
-  waiting on export, any prints waiting on slicing, and any troubleshooting still open —
-  synthesized into one report.
 - `/new-model` — takes an idea from plain-language description through design-interpreter →
   cad-operator, ending with a FreeCAD file and exported STL ready for print-prep.
-- `/print-cost` — total cost of a print (filament + electricity), from
-  `data/printer-profile.md` defaults plus per-print weight and duration.
-- `/print-time` — rough print duration estimate from model volume, infill, layer height, and
-  speed. A ballpark figure, not a substitute for the slicer's own estimate.
-- `/flow-calc` — layer height "magic numbers", flow rate (extrusion multiplier) from a
-  calibration print, and volumetric flow rate — the numbers tuned when dialing in a new
-  filament.
-- `/filament-calc` — spool-remaining estimate, filament length↔weight conversion, and
-  shrinkage compensation for CAD dimensions.
 - `/lithophane` — turn a photo into a printable grayscale relief panel (flat or lamp-shade).
 - `/name-plate` — generate a text nameplate or sign, with optional mounting holes.
 - `/qr-code` — generate a scannable 3D QR code from a link, wifi credentials, or text.
@@ -77,8 +65,6 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/brick` — build a parametric LEGO-compatible snap-together brick.
 - `/painter` — convert an image into per-color 3D bodies for multi-color printing (k-means
   quantization).
-- `/calib-calc` — E-steps, stepper-driver Vref, and acceleration distance — the three numbers
-  tuned when calibrating printer hardware.
 - `/text-flip` — generate an exactly 180°-symmetric 3D ambigram (text flip) from a word.
 - `/fidget` — generate a printable fidget clicker (keyboard-key or fully-printed-spring variants).
 - `/map` — generate a printable real-world 3D map from OpenStreetMap building footprints.

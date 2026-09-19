@@ -24,16 +24,18 @@ A log of every model in progress or completed. Each entry:
 
 ## printer-profile.md
 
-A short prose description of the printer(s) and materials on hand — model, build volume, nozzle
-size, materials available (e.g. "PLA, PETG"), and anything the print-prep-specialist and
-print-troubleshooter need to know to give printer-specific advice.
+A short prose description of the printer(s) and materials on hand — the `cad-operator`,
+`print-prep-specialist`, and `print-troubleshooter` agents all read this fresh before giving
+printer-specific advice. See `printer-profile.example.md` for the exact fields:
 
-Three additional fields support the `/print-cost` calculator:
-- **Filament cost** — price per kg, e.g. "R$120/kg, all materials" (or broken out per material
-  if prices differ).
-- **Electricity rate** — local price per kWh, e.g. "R$0.95/kWh".
-- **Printer power draw** — approximate wattage while printing, e.g. "150W". Optional — if
-  blank, `/print-cost` uses a documented ~150W average FDM-printer assumption and says so.
+- **Printer** — make and model.
+- **Build volume** — in mm, e.g. "220 x 220 x 250 mm".
+- **Nozzle size** — e.g. "0.4mm".
+- **Materials on hand** — e.g. "PLA, PETG".
+- **Slicer** — whichever you use, e.g. "PrusaSlicer".
+- **Notes** — any quirks, calibration status, or known issues worth remembering across sessions.
 
-Leave any of the three as the placeholder text shown in `printer-profile.example.md` until you
-have a real figure; `/print-cost` will ask for the value directly instead of guessing.
+You don't have to hand-edit the file yourself: copy `printer-profile.example.md` to
+`printer-profile.md` (or let `setup.sh` do it for you) and either fill in the values directly, or
+just ask Claude Code "help me set up my printer profile" — it'll ask you for each value and write
+the file for you.
