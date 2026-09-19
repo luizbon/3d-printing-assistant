@@ -39,7 +39,9 @@ Three ways to set this up:
 - **The web UI (recommended if you have more than one printer)** — the printer-profile pill in
   the header manages named profiles in `printer-profiles.json` (see below). Picking one from the
   dropdown activates it, which rewrites this file to match — every agent keeps reading this same
-  file either way.
+  file either way. The panel's "Look up with AI" field sends your printer's model name or a
+  description to whichever agent is currently selected, which researches the specs and pre-fills
+  the form fields for you to review and edit — nothing is saved until you click Save profile.
 - **Hand-edit it** — copy `printer-profile.example.md` to `printer-profile.md` (or let `setup.sh`
   do it for you) and fill in the values directly.
 - **Ask Claude Code** — "help me set up my printer profile" and it'll ask you for each value and

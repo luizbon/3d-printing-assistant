@@ -47,6 +47,7 @@
   .field input, .field select, .field textarea { width: 100%; padding: 8px; background: #0d1117; color: #c9d1d9;
     border: 1px solid #30363d; border-radius: 6px; font: inherit; }
   .hint { font-size: 11px; color: #6e7681; margin-top: 2px; }
+  .backend-row { display: flex; gap: 8px; align-items: center; }
   .notes { font-size: 12px; color: #8b949e; margin: 8px 0; padding: 8px; background: #161b22; border-radius: 6px; }
   button.primary { padding: 10px 18px; background: #238636; color: #fff; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
   button.primary:disabled { opacity: .5; cursor: default; }
@@ -87,6 +88,15 @@
   </div>
   <div id="settings-tab-printers" class="settings-tab-content notes">
     <div id="printer-list"></div>
+    <div class="field">
+      <label for="pp-lookup-query">Look up with AI</label>
+      <div class="backend-row">
+        <input type="text" id="pp-lookup-query" style="flex:1;" placeholder="e.g. Creality Ender 3 V2">
+        <button type="button" id="pp-lookup" class="primary">Look up</button>
+      </div>
+      <div class="hint">Fills in the fields below using the selected agent — review and edit before saving.</div>
+    </div>
+    <div id="pp-lookup-status" class="hint" hidden></div>
     <div class="field">
       <label for="pp-label">Label</label>
       <input type="text" id="pp-label" placeholder="e.g. Ender 3">
@@ -415,21 +425,50 @@
     });
   }
 
+  function fillPrinterFields(fields) {
+    document.getElementById('pp-label').value = fields.label || document.getElementById('pp-label').value;
+    document.getElementById('pp-printer').value = fields.printer || '';
+    document.getElementById('pp-build-volume').value = fields.build_volume || '';
+    document.getElementById('pp-nozzle').value = fields.nozzle_size || '';
+    document.getElementById('pp-materials').value = fields.materials || '';
+    document.getElementById('pp-slicer').value = fields.slicer || '';
+    document.getElementById('pp-notes').value = fields.notes || '';
+  }
+
   function fillPrinterForm(p) {
     editingProfileId = p.id;
-    document.getElementById('pp-label').value = p.label || '';
-    document.getElementById('pp-printer').value = p.printer || '';
-    document.getElementById('pp-build-volume').value = p.build_volume || '';
-    document.getElementById('pp-nozzle').value = p.nozzle_size || '';
-    document.getElementById('pp-materials').value = p.materials || '';
-    document.getElementById('pp-slicer').value = p.slicer || '';
-    document.getElementById('pp-notes').value = p.notes || '';
+    fillPrinterFields(p);
   }
 
   function clearPrinterForm() {
     editingProfileId = null;
     PP_FIELD_IDS.forEach(id => { document.getElementById(id).value = ''; });
   }
+
+  const lookupStatusEl = document.getElementById('pp-lookup-status');
+  document.getElementById('pp-lookup').addEventListener('click', async () => {
+    const query = document.getElementById('pp-lookup-query').value.trim();
+    if (!query) { alert('Enter a printer model or description first'); return; }
+    const backend = document.getElementById('backend').value || 'pi';
+    lookupStatusEl.hidden = false;
+    lookupStatusEl.textContent = 'Looking up ' + query + ' with ' + backend + '… this can take a minute.';
+    try {
+      const r = await fetch('/api/printer-profiles/lookup?token=' + token, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({query, backend})
+      });
+      const d = await r.json();
+      if (d.draft) {
+        fillPrinterFields({label: query, ...d.draft});
+        lookupStatusEl.textContent = 'Found specs for ' + query + ' — review the fields below, then Save profile.';
+      } else {
+        lookupStatusEl.textContent = 'Could not get structured specs: ' + (d.error || 'unknown error');
+      }
+    } catch (e) {
+      lookupStatusEl.textContent = 'Lookup failed: ' + e;
+    }
+  });
 
   document.getElementById('pp-save').addEventListener('click', async () => {
     const label = document.getElementById('pp-label').value.trim();

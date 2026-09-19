@@ -56,6 +56,20 @@ SYSTEM_PROMPT = (
     "Do not output anything other than that JSON object at the end."
 )
 
+PRINTER_LOOKUP_PROMPT_TEMPLATE = (
+    "Research the 3D printer described as: \"{query}\". Look up its specs — do not modify or "
+    "create any files for this request (`files` must be an empty list). "
+    "Your `summary` value must be a JSON-encoded object AS A STRING with exactly these keys: "
+    "printer (full name), build_volume (e.g. \"220 x 220 x 250 mm\"), nozzle_size (e.g. \"0.4mm\"), "
+    "materials (comma-separated common materials), slicer (a commonly used slicer for it, or empty "
+    "if none is standard), notes (any caveats). If you cannot find reliable specs for a field, "
+    "leave it an empty string and explain why in notes rather than guessing a number. "
+    "Example summary value (as a string): "
+    '"{{\\"printer\\": \\"Creality Ender 3 V2\\", \\"build_volume\\": \\"220 x 220 x 250 mm\\", '
+    '\\"nozzle_size\\": \\"0.4mm\\", \\"materials\\": \\"PLA, PETG, TPU\\", \\"slicer\\": \\"Cura or '
+    'PrusaSlicer\\", \\"notes\\": \\"\\"}}"'
+)
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "3dp-webapp/1.0"
@@ -161,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/printer-profiles/activate":
             self._handle_printer_profile_activate()
+            return
+
+        if path == "/api/printer-profiles/lookup":
+            self._handle_printer_profile_lookup()
             return
 
         if path != "/api/run":
@@ -319,6 +337,36 @@ class Handler(BaseHTTPRequestHandler):
             "profiles": webapp_printer_profiles.load_profiles(),
             "active_id": webapp_printer_profiles.get_active_id(),
         })
+
+    def _handle_printer_profile_lookup(self):
+        """Ask the currently selected agent to research a printer's specs.
+
+        Returns a DRAFT only — nothing is saved here. The caller (the web UI)
+        pre-fills the add/edit form with the result so the user reviews and
+        edits before clicking Save, matching this app's ground rule of never
+        inventing a data point silently."""
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length) or b"{}")
+        except json.JSONDecodeError:
+            self._json(400, {"error": "invalid JSON"})
+            return
+        query = (body.get("query") or "").strip()
+        if not query:
+            self._json(400, {"error": "query is required"})
+            return
+        backend_id = body.get("backend") or "pi"
+        prompt = PRINTER_LOOKUP_PROMPT_TEMPLATE.format(query=query)
+        summary, _files, log = self._run_child(prompt, backend_id)
+        try:
+            fields = json.loads(summary)
+        except (json.JSONDecodeError, TypeError):
+            fields = None
+        if not isinstance(fields, dict):
+            self._json(200, {"draft": None, "error": summary, "log": log[-2000:]})
+            return
+        draft = {field: fields.get(field, "") for field in webapp_printer_profiles.FIELDS}
+        self._json(200, {"draft": draft})
 
     def _structured_prompt(self, feature_id, params):
         """Build a precise child-LLM prompt from a feature id + params."""
