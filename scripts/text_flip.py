@@ -18,10 +18,10 @@ symmetry), not a designer/diffusion-tuned one. Unsupported words are rejected
 with a clear message, never rendered unreadable.
 
 Usage:
-    models/triposr/venv/bin/python scripts/text_flip.py <word> \
+    .venv/bin/python3 scripts/text_flip.py <word> \
         --output-dir <dir> [--font <ttf>] [--height-mm H] [--depth-mm D]
 
-Dependencies (all in the triposr venv): numpy, scipy, scikit-image, shapely,
+Dependencies (in the .venv/ setup.sh creates): numpy, scipy, scikit-image, shapely,
 trimesh, mapbox-earcut, Pillow.
 """
 

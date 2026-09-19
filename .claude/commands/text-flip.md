@@ -16,7 +16,7 @@ Turn a word into a printable rotational ambigram: text that reads the same when 
    do not proceed to a bad output.
 
 3. Run the script:
-   `models/triposr/venv/bin/python scripts/text_flip.py <word> --output-dir <dir> --font <ttf>
+   `.venv/bin/python3 scripts/text_flip.py <word> --output-dir <dir> --font <ttf>
    --height-mm <H> --depth-mm <D>`
    It produces `ambigram.stl` and prints the letter-pair mapping.
 

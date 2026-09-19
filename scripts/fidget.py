@@ -13,12 +13,12 @@ precision-critical part is the Cherry-MX stem cross (commonly cited as a
 clearance and flagged for test-fit against the user's real keycap.
 
 Usage:
-    models/triposr/venv/bin/python scripts/fidget.py \
+    .venv/bin/python3 scripts/fidget.py \
         --variant keyboard|printed --output-dir <dir> \
         [--width-mm W] [--height-mm H] [--depth-mm D] \
         [--clearance-mm C] [--wall-mm T]
 
-Dependencies (all in the triposr venv): numpy, trimesh.
+Dependencies (in the .venv/ setup.sh creates): numpy, trimesh.
 """
 
 import argparse

@@ -9,7 +9,7 @@ tier plus the base slab becomes one color body, matching painter.py's
 color_NN.stl + palette.json convention.
 
 Usage:
-    models/triposr/venv/bin/python scripts/osm_map_colorize.py \
+    .venv/bin/python3 scripts/osm_map_colorize.py \
         --input-dir <dir with osm_cache.json + meta.json> \
         --output-dir <dir> [--longest-mm L] [--base-mm B]
 """

@@ -16,7 +16,7 @@ Build a real-world city-block model from OpenStreetMap.
 2. Add a `data/projects.json` entry with the brief, `status: "brief_in_progress"`.
 
 3. Run:
-   `models/triposr/venv/bin/python scripts/osm_map.py --location <name> --output-dir <dir>
+   `.venv/bin/python3 scripts/osm_map.py --location <name> --output-dir <dir>
    --longest-mm L --base-mm B [--water]`
    It fetches from Overpass (cached locally), extrudes buildings, and writes `map.stl` + `meta.json`.
 

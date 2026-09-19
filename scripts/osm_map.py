@@ -16,7 +16,7 @@ This is the generic "real-world map generator" feature; Niterói/Icaraí is one
 instance. v1 covers footprints + heights only (terrain/roads/parks deferred).
 
 Usage:
-    models/triposr/venv/bin/python scripts/osm_map.py \
+    .venv/bin/python3 scripts/osm_map.py \
         --location "Icaraí, Niterói, Brazil" | --bbox S,W,N,E | --maps-url <url> \
         --output-dir <dir> [--longest-mm L] [--base-mm B] [--water]
 

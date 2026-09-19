@@ -22,7 +22,7 @@ team context first.
   what it found — if none of these locations has it either, say so plainly and ask the user for
   the path rather than guessing.
 - **Also emit a colored 3MF** for every model. After exporting the STL, run
-  `models/triposr/venv/bin/python scripts/three_mf.py <name>.3mf --stl <name>.stl
+  `.venv/bin/python3 scripts/three_mf.py <name>.3mf --stl <name>.stl
   --material <PLA|PETG|TPU>` so the output carries the material type and a sensible preview
   color inside the file (STL cannot carry color). Pick the material from `data/printer-profile.md`'s
   "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run three_mf.py once
@@ -50,8 +50,3 @@ FreeCAD 1.1 changed several mesh/Part APIs vs. older tutorials. On this machine:
   `Part.makeSolid(shape)`. It does NOT take a tolerance argument.
 - **Scaling in place**: `shape.transformGeometry(matrix)` can fail silently (returns an empty
   error) on imported mesh solids. Use `shape.transformShape(matrix)` instead.
-- **Importing an STL/OBJ that came from a neural net** (e.g. TripoSR via `/image-to-3d`): do NOT
-  round-trip it through FreeCAD's Part workbench to make the printable STL — FreeCAD silently
-  drops degenerate faces during the mesh→shape conversion, breaking watertightness. Repair with
-  `scripts/repair_mesh.py` (trimesh) instead, and only use FreeCAD for the `.FCStd` editable
-  source. This is also why `/image-to-3d`'s repair step is a script, not a FreeCAD script.

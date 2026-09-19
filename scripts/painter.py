@@ -18,10 +18,10 @@ per-color STLs together tile the full footprint into a flat multi-color slab of
 bottom. This is exactly what a multi-color flat print (sign, badge, logo) needs.
 
 Usage:
-    models/triposr/venv/bin/python scripts/painter.py <image> \
+    .venv/bin/python3 scripts/painter.py <image> \
         --output-dir <dir> [--colors K] [--width-mm W] [--base-mm B] [--depth-mm D]
 
-Dependencies (all in the triposr venv): numpy, scipy, scikit-image, shapely,
+Dependencies (in the .venv/ setup.sh creates): numpy, scipy, scikit-image, shapely,
 trimesh, mapbox-earcut (for polygon triangulation).
 """
 

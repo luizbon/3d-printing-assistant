@@ -75,7 +75,6 @@ figures mentioned earlier in the conversation — the user may have updated them
   unit).
 - `/terrain` — generate a printable terrain relief from a heightmap image or parameters.
 - `/brick` — build a parametric LEGO-compatible snap-together brick.
-- `/image-to-3d` — turn a photo into a printable 3D model using the local TripoSR model.
 - `/painter` — convert an image into per-color 3D bodies for multi-color printing (k-means
   quantization).
 - `/calib-calc` — E-steps, stepper-driver Vref, and acceleration distance — the three numbers

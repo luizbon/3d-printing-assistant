@@ -139,17 +139,6 @@
           "notes": "Clearance is nozzle-derived."
         },
         {
-          "id": "image-to-3d",
-          "label": "Photo to 3D (local AI)",
-          "description": "Turn a photo into a 3D model with local TripoSR.",
-          "params": [
-            {"key": "photo", "label": "Photo path", "type": "file", "required": true},
-            {"key": "size", "label": "Target size (mm, longest axis)", "type": "text", "required": false, "hint": "default fit to build volume"},
-            {"key": "orientation", "label": "Orientation", "type": "select", "options": ["standing", "flat", "relief"], "default": "standing"}
-          ],
-          "notes": "Runs fully local. Works best for volumetric objects at a 3/4 angle; flat objects produce poor results."
-        },
-        {
           "id": "painter",
           "label": "Multi-color image painter",
           "description": "Image -> per-color STLs via k-means for the ACE unit.",

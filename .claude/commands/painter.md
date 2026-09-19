@@ -17,7 +17,7 @@ filament on hand, each exported as its own STL for the ACE multi-material unit.
      flagged.
 
 2. Run the painter script:
-   `models/triposr/venv/bin/python scripts/painter.py <image> --output-dir <dir> --colors <K>
+   `.venv/bin/python3 scripts/painter.py <image> --output-dir <dir> --colors <K>
    --width-mm <W> --base-mm <B> --depth-mm <D>`
    It produces one watertight STL per color plus `palette.json` (the k-means color→RGB mapping and
    which color is the background).

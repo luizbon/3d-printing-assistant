@@ -21,7 +21,7 @@ Usage (as a library):
     write_3mf([{"mesh": m, "color": (255,0,0), "name": "PLA"}], "out.3mf")
 
 Usage (as a CLI):
-    models/triposr/venv/bin/python scripts/three_mf.py out.3mf \
+    .venv/bin/python3 scripts/three_mf.py out.3mf \
         --stl part.stl --material PLA [--color 255,0,0] \
         --stl other.stl --material PETG
 """

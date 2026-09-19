@@ -15,7 +15,7 @@ Build a fidget clicker. Ask which variant, then collect parameters:
    - (keyboard variant only) printed keycap or real keycap — default real, flagged.
 
 3. Run:
-   `models/triposr/venv/bin/python scripts/fidget.py --variant <variant> --output-dir <dir>
+   `.venv/bin/python3 scripts/fidget.py --variant <variant> --output-dir <dir>
    --width-mm W --height-mm H --depth-mm D --clearance-mm C --wall-mm T`
    It emits per-part STLs + `parts.json`.
 
