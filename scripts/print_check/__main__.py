@@ -22,10 +22,10 @@ def _parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         description="Render preview PNGs and run Forma print-readiness checks on an STL.",
     )
     ap.add_argument("stl", type=Path, help="Path to the STL file to check")
-    ap.add_argument("--material", type=str, default=None, help="Override material (e.g. PLA, PETG, TPU)")
+    ap.add_argument("--material", help="Override material (e.g. PLA, PETG, TPU)")
     ap.add_argument("--no-render", action="store_true", help="Skip 4-view studio preview PNG")
     ap.add_argument("--json", action="store_true", help="Print structured JSON output")
-    ap.add_argument("--profile", type=Path, default=None, help="Path to printer-profile.md")
+    ap.add_argument("--profile", type=Path, help="Path to printer-profile.md")
     return ap.parse_args(argv)
 
 

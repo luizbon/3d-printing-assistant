@@ -47,7 +47,7 @@ def _canned_fail():
                 "message": "low bed contact area",
                 "count": 1,
                 "affected_faces": [3, 8],
-                "location_mm": [0.0, 0.0, -10.0],
+                "location_mm": [1.5, 2.5, -10.0],
                 "measured_value": 6.0,
                 "threshold_value": 100.0,
             },
@@ -95,6 +95,7 @@ def test_from_forma_json_drops_face_severities_and_extra_stats():
     assert report.printable is True
     assert report.printer_id == "anycubic_kobra_s1"
     assert report.material_id == "PLA"
+    assert report.checks["watertight"] == "pass"
     assert report.preview_png == "models/a.preview.png"
     assert report.heatmap_png == "models/a.heatmap.png"
     assert report.warnings == ["note 1"]
@@ -109,7 +110,9 @@ def test_from_forma_json_drops_face_severities_and_extra_stats():
 def test_summary_lines_orders_critical_before_warning_with_plain_names():
     report = PrintReadinessReport.from_forma_json(_canned_fail())
     assert len(report.issues) == 3
-    assert report.issues[0].location_mm == (0.0, 0.0, -10.0)
+    assert report.checks == {"build_volume": "fail", "bed_adhesion": "warn"}
+    assert report.issues[0].location_mm == (1.5, 2.5, -10.0)
+    assert report.issues[1].count == 12
     assert report.issues[1].location_mm is None
     assert report.issues[1].measured_value == 300.0
     assert report.issues[1].threshold_value == 250.0
@@ -152,3 +155,57 @@ def test_summary_lines_fallbacks_for_none_and_empty_fail():
     custom = CheckIssue.from_dict({"check": "custom_thing", "severity": "Critical", "message": "bad"})
     assert custom.check == "custom_thing"
     assert custom.count == 1
+    assert "Fails: custom thing — bad" in PrintReadinessReport(
+        printable=False,
+        printer_id=None,
+        material_id="PLA",
+        checks={},
+        issues=[custom],
+        stats={},
+        preview_png=None,
+        heatmap_png=None,
+        warnings=[],
+    ).summary_lines()
+
+
+def test_domain_from_dict_and_from_forma_json_defaults():
+    blank_issue = CheckIssue.from_dict({})
+    assert blank_issue.check == ""
+    assert blank_issue.severity == "Warning"
+    assert blank_issue.message == ""
+    assert blank_issue.count == 1
+    assert blank_issue.measured_value is None
+    assert blank_issue.threshold_value is None
+    assert blank_issue.location_mm is None
+
+    assert CheckIssue.from_dict({"location_mm": [1.0, 2.0]}).location_mm is None
+    assert CheckIssue.from_dict({"location_mm": (1.0, 2.0, 3.0)}).location_mm is None
+
+    blank_report = PrintReadinessReport.from_forma_json({})
+    assert blank_report.printable is None
+    assert blank_report.printer_id is None
+    assert blank_report.material_id == "PLA"
+    assert blank_report.checks == {}
+    assert blank_report.issues == []
+    assert blank_report.stats == {}
+    assert blank_report.warnings == []
+
+    part_only = PrintReadinessReport.from_forma_json(
+        {
+            "printable": True,
+            "material_id": "PETG",
+            "checks": {"overhangs": "pass"},
+            "stats": {"part_mass_g": 4.2, "print_time_min": 9.0},
+        }
+    )
+    assert part_only.material_id == "PETG"
+    assert part_only.checks == {"overhangs": "pass"}
+    assert part_only.summary_lines() == [
+        "Ready to print",
+        "About 4.2 g of PETG, roughly 9 min",
+    ]
+
+    mass_only = PrintReadinessReport.from_forma_json(
+        {"printable": True, "stats": {"total_mass_g": 4.2}}
+    )
+    assert mass_only.summary_lines() == ["Ready to print"]

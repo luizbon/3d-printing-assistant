@@ -65,7 +65,37 @@ def test_load_print_target_defaults_material_to_pla_when_empty(tmp_path):
     assert target.printer_id == "bambu_p1s"
     assert target.material_id == "PLA"
 
+    empty_md = tmp_path / "empty.md"
+    empty_md.write_text("")
+    empty_target = load_print_target(empty_md, material_override="   ")
+    assert empty_target.printer_id is None
+    assert empty_target.printer_name == ""
+    assert empty_target.nozzle_mm == 0.4
+    assert empty_target.material_id == "PLA"
+    assert empty_target.warnings == []
+
+    spaced_md = tmp_path / "spaced.md"
+    spaced_md.write_text(
+        "- **Printer**:  Anycubic   (2025) Kobra S1 \n"
+        "- **Materials on hand**: PLA+ , PETG\n"
+    )
+    spaced_target = load_print_target(spaced_md)
+    assert spaced_target.printer_id == "anycubic_kobra_s1"
+    assert spaced_target.material_id == "PLA+"
+
+    petg_cf = load_print_target(spaced_md, material_override="PETG CF")
+    assert petg_cf.material_id == "PETG"
+
+    exact_tpu = load_print_target(spaced_md, material_override="tpu")
+    assert exact_tpu.material_id == "TPU"
+    assert exact_tpu.warnings == []
+
 
 def test_load_print_target_missing_file_raises_clear_error(tmp_path):
-    with pytest.raises(PrinterProfileError, match="printer profile"):
-        load_print_target(tmp_path / "missing.md")
+    missing = tmp_path / "missing.md"
+    with pytest.raises(PrinterProfileError) as exc_info:
+        load_print_target(missing)
+    assert str(exc_info.value) == (
+        f"Printer profile not found at {missing}. "
+        "Please set up a printer profile in the web UI or data/printer-profile.md."
+    )

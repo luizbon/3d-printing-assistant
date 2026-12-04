@@ -49,6 +49,8 @@ def _parse_fields(md_text: str) -> dict[str, str]:
 
 
 def _map_printer(printer_name: str) -> Optional[str]:
+    if not printer_name:
+        return None
     cleaned = re.sub(r"\([^)]*\)", "", printer_name).strip().lower()
     cleaned = re.sub(r"\s+", " ", cleaned)
     if cleaned in PRINTER_ALIASES:
@@ -59,7 +61,9 @@ def _map_printer(printer_name: str) -> Optional[str]:
     return None
 
 
-def _parse_nozzle(raw_nozzle: str) -> float:
+def _parse_nozzle(raw_nozzle: Optional[str]) -> float:
+    if not raw_nozzle:
+        return 0.4
     match = re.search(r"(\d+(?:\.\d+)?)", raw_nozzle)
     return float(match.group(1)) if match else 0.4
 
@@ -75,7 +79,7 @@ def _map_material(raw_material: str) -> tuple[str, list[str]]:
     for candidate in SUPPORTED_MATERIALS:
         if upper == candidate or upper.startswith(candidate + " "):
             return candidate, []
-    return upper or "PLA", []
+    return upper, []
 
 
 def load_print_target(md_path: Path, material_override: Optional[str] = None) -> PrintTarget:
@@ -87,18 +91,20 @@ def load_print_target(md_path: Path, material_override: Optional[str] = None) ->
         )
 
     fields = _parse_fields(md_path.read_text())
-    printer_name = fields.get("printer", "")
-    printer_id = _map_printer(printer_name) if printer_name else None
-    nozzle_mm = _parse_nozzle(fields.get("nozzle size", ""))
+    printer_name = fields.get("printer") or ""
+    printer_id = _map_printer(printer_name)
+    nozzle_mm = _parse_nozzle(fields.get("nozzle size"))
 
     if material_override and material_override.strip():
         raw_material = material_override.strip()
     else:
-        materials_csv = fields.get("materials on hand", "")
-        first = materials_csv.split(",")[0].strip() if materials_csv else ""
-        raw_material = first or "PLA"
+        materials_csv = fields.get("materials on hand") or ""
+        raw_material = materials_csv.split(",")[0].strip()
 
-    material_id, warnings = _map_material(raw_material)
+    if raw_material:
+        material_id, warnings = _map_material(raw_material)
+    else:
+        material_id, warnings = "PLA", []
     return PrintTarget(
         printer_id=printer_id,
         material_id=material_id,

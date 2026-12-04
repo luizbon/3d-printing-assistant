@@ -90,10 +90,9 @@ class FormaRunner:
             raise FormaError("`forma` binary not found")
         script = _safe_load_script(stl)
         stl_dir = str(stl.resolve().parent)
-        with tempfile.NamedTemporaryFile("w", suffix=".forma", delete=False) as tf:
-            tf.write(script)
-            tmp_path = Path(tf.name)
-        try:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_path = Path(tmp_dir) / "render.forma"
+            tmp_path.write_text(script)
             cmd = [
                 str(self.toolchain.forma_bin),
                 "render",
@@ -112,8 +111,6 @@ class FormaRunner:
                 detail = (proc.stderr or proc.stdout or "").strip()
                 raise FormaError(f"forma render failed (exit {proc.returncode}): {detail}")
             return out_png
-        finally:
-            tmp_path.unlink(missing_ok=True)
 
     def check(
         self,

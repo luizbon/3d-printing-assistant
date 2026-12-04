@@ -15,5 +15,12 @@ select = ["E", "F", "W"]
 source = ["scripts"]
 
 [tool.mutmut]
-paths_to_mutate = ["scripts/print_check/", "scripts/webapp_previews.py"]
-tests_dir = ["tests/"]
+source_paths = ["scripts/print_check/", "scripts/webapp_previews.py"]
+also_copy = ["scripts/webapp_paths.py"]
+pytest_add_cli_args_test_selection = [
+    "tests/test_print_check_domain.py",
+    "tests/test_print_check_profile.py",
+    "tests/test_print_check_forma.py",
+    "tests/test_print_check_service.py",
+    "tests/test_webapp_previews.py",
+]

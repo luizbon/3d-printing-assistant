@@ -70,10 +70,10 @@ class CheckIssue:
         loc = raw.get("location_mm")
         loc_tuple = (float(loc[0]), float(loc[1]), float(loc[2])) if isinstance(loc, list) and len(loc) == 3 else None
         return cls(
-            check=str(raw.get("check", "")),
-            severity=str(raw.get("severity", "Warning")),
-            message=str(raw.get("message", "")),
-            count=int(raw.get("count", 1)),
+            check=str(raw.get("check") or ""),
+            severity=str(raw.get("severity") or "Warning"),
+            message=str(raw.get("message") or ""),
+            count=int(raw["count"]) if raw.get("count") is not None else 1,
             measured_value=float(raw["measured_value"]) if raw.get("measured_value") is not None else None,
             threshold_value=float(raw["threshold_value"]) if raw.get("threshold_value") is not None else None,
             location_mm=loc_tuple,
@@ -113,7 +113,7 @@ class PrintReadinessReport:
         return cls(
             printable=bool(data["printable"]) if data.get("printable") is not None else None,
             printer_id=data.get("printer_id"),
-            material_id=str(data.get("material_id", "PLA")),
+            material_id=str(data.get("material_id") or "PLA"),
             checks=dict(data.get("checks") or {}),
             issues=issues,
             stats=subset_stats,
