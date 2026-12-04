@@ -11,3 +11,8 @@ docs/superpowers/
 config/*.json
 !config/*.example.json
 .venv/
+.worktrees/
+.tools/
+.coverage*
+coverage.json
+mutants/

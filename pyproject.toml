@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["e2e: end-to-end browser tests"]
+addopts = "-m 'not e2e'"
+
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+
+[tool.coverage.run]
+source = ["scripts"]
+
+[tool.mutmut]
+paths_to_mutate = ["scripts/print_check/", "scripts/webapp_previews.py"]
+tests_dir = ["tests/"]
