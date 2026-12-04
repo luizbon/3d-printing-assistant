@@ -28,6 +28,11 @@ team context first.
   "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run three_mf.py once
   per body with the matching `--color r,g,b`, or use `scripts/painter.py` for image-derived color.
 - Record the resulting file paths (both `.stl` and `.3mf`) in `data/projects.json`.
+- **Render previews and run print-readiness checks** after exporting the STL and 3MF: run
+  `.venv/bin/python3 -m scripts.print_check models/<name>.stl` (pass `--material PETG` etc. if
+  different from your profile's default). Include the `.preview.png` path and the plain-language
+  check result in your reply. If the check fails (exit code 3), explain the failure in plain
+  language and offer to fix the model.
 - Explain what was built in plain language after each step — the user can't read the CAD file
   themselves, so a clear before/after description matters.
 

@@ -83,6 +83,18 @@ else
 fi
 echo
 
+# --- Optional Forma print-check binaries -------------------------------------
+echo "Checking for Rust (cargo) and just to install Forma previews/checks ..."
+if command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
+  if ! just forma-install; then
+    echo "Warning: 'just forma-install' failed — previews and print checks will be skipped until resolved."
+  fi
+else
+  echo "cargo or just not found (optional). To enable studio previews and print checks later,"
+  echo "install Rust (https://rustup.rs) and just, then run: just forma-install"
+fi
+echo
+
 # --- data/ real files from tracked examples ---------------------------------
 echo "Setting up data/ ..."
 for example in data/*.example.*; do

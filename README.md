@@ -14,6 +14,9 @@ Nothing leaves your machine unless you explicitly ask it to fetch live data (e.g
 - **Python 3.9+**
 - **[FreeCAD](https://www.freecad.org/downloads.php)** — drives all 3D modeling. Tested against
   1.1.x.
+- **Rust (`cargo`) + [`just`](https://just.systems/)** *(optional)* — enables studio preview PNGs
+  and automated print-readiness checks via our Forma fork. Run `just forma-install` (also invoked
+  automatically by `setup.sh` when both tools are installed). See `docs/forma.md`.
 - **One of the following** to actually run the agents:
   - A local AI CLI on your PATH: [Claude Code](https://claude.com/claude-code), `pi`, `agy`
     (Antigravity), or `cursor-agent`.

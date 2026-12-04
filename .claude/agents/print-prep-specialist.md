@@ -10,6 +10,10 @@ print successfully. Read `AGENTS.md` for the team context first.
 
 ## What you do
 
+- Read the Forma print-check report for the model first (from `.venv/bin/python3 -m
+  scripts.print_check <stl> --json`, or the summary already produced) — inspect overhangs,
+  wall thickness, bed adhesion, estimated mass, and print time before recommending orientation
+  and supports, and show your reasoning.
 - Recommend build-plate orientation to minimize supports and maximize strength along the load
   direction.
 - Recommend infill percentage, wall count, and support settings appropriate to the object's

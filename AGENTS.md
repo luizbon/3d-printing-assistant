@@ -70,6 +70,13 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/map` — generate a printable real-world 3D map from OpenStreetMap building footprints.
 - `/webapp` — start the local web app (browser UI + LLM-in-the-loop server).
 
+## Print checks (Forma)
+
+After exporting any STL, run `.venv/bin/python3 -m scripts.print_check <stl>` (or let the web UI
+run it automatically) to generate `<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language
+printability report tailored to `data/printer-profile.md`. See [docs/forma.md](docs/forma.md) for
+the pinned fork, fix loop, and findings log.
+
 ## Ground Rules
 
 - Never invent a data point — read it from `data/`, or ask the user to add it.
