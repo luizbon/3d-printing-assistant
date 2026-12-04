@@ -266,5 +266,139 @@ class TestRunChildDispatch(unittest.TestCase):
         self.assertIn("unknown backend", summary)
 
 
+class TestWebappRoutesAndHandlers(unittest.TestCase):
+    def _make_handler(self, path="/", body=None, token=None, headers=None):
+        handler = webapp.Handler.__new__(webapp.Handler)
+        handler.path = path
+        raw = json.dumps(body).encode() if body is not None else b""
+        hdrs = {"Content-Length": str(len(raw))}
+        if token is not None:
+            hdrs["Cookie"] = f"token={token}"
+        if headers:
+            hdrs.update(headers)
+        handler.headers = hdrs
+        handler.rfile = io.BytesIO(raw)
+        handler.wfile = io.BytesIO()
+        handler.sent = {"code": None, "headers": {}}
+
+        def send_response(code):
+            handler.sent["code"] = code
+
+        def send_header(k, v):
+            handler.sent["headers"][k] = v
+
+        handler.send_response = send_response
+        handler.send_header = send_header
+        handler.end_headers = lambda: None
+        return handler
+
+    def _json_body(self, handler):
+        return json.loads(handler.wfile.getvalue().decode())
+
+    def test_auth_403_and_unknown_routes_404(self):
+        h = self._make_handler("/api/status", token="wrong")
+        h.do_GET()
+        self.assertEqual(h.sent["code"], 403)
+
+        h2 = self._make_handler(f"/api/unknown?token={webapp.TOKEN}")
+        h2.do_GET()
+        self.assertEqual(h2.sent["code"], 404)
+
+        h3 = self._make_handler(f"/api/unknown?token={webapp.TOKEN}")
+        h3.do_POST()
+        self.assertEqual(h3.sent["code"], 404)
+
+    def test_get_routes_and_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "models").mkdir()
+            (root / "models" / "p.png").write_bytes(b"PNGDATA")
+            with mock.patch.object(webapp, "REPO_ROOT", root):
+                h = self._make_handler(f"/api/files/models%2Fp.png?token={webapp.TOKEN}")
+                h.do_GET()
+                self.assertEqual(h.sent["code"], 200)
+                self.assertEqual(h.sent["headers"]["Content-Type"], "image/png")
+                self.assertEqual(h.wfile.getvalue(), b"PNGDATA")
+
+                h_trav = self._make_handler(f"/api/files/..%2Fsecret?token={webapp.TOKEN}")
+                h_trav.do_GET()
+                self.assertEqual(h_trav.sent["code"], 403)
+
+                h_miss = self._make_handler(f"/api/files/models%2Fmissing.png?token={webapp.TOKEN}")
+                h_miss.do_GET()
+                self.assertEqual(h_miss.sent["code"], 404)
+
+        with mock.patch.object(webapp.webapp_harnesses, "discover_harnesses", return_value=[]), \
+             mock.patch.object(webapp.webapp_api_backends, "list_backends_redacted", return_value=[]):
+            hs = self._make_handler(f"/api/status?token={webapp.TOKEN}")
+            hs.do_GET()
+            self.assertEqual(hs.sent["code"], 200)
+            self.assertTrue(self._json_body(hs)["running"])
+
+        hf = self._make_handler(f"/api/features?token={webapp.TOKEN}")
+        hf.do_GET()
+        self.assertEqual(hf.sent["code"], 200)
+        self.assertIn("groups", self._json_body(hf))
+
+        hi = self._make_handler(f"/?token={webapp.TOKEN}")
+        hi.do_GET()
+        self.assertEqual(hi.sent["code"], 200)
+
+    def test_post_run_and_structured_prompt(self):
+        h = self._make_handler(f"/api/run?token={webapp.TOKEN}", body={"prompt": "make cube"})
+        h._run_child = mock.Mock(return_value=("ok", ["models/a.stl"], "log"))
+        h.do_POST()
+        self.assertEqual(h.sent["code"], 200)
+        self.assertEqual(self._json_body(h)["summary"], "ok")
+
+        h_bad = self._make_handler(f"/api/run?token={webapp.TOKEN}", body={})
+        h_bad.do_POST()
+        self.assertEqual(h_bad.sent["code"], 400)
+
+        prompt = h._structured_prompt("map", {"location": "Niteroi"})
+        self.assertIn("Niteroi", prompt)
+        self.assertIn("osm_map.py", prompt)
+
+    def test_post_upload_and_printer_profile_handlers(self):
+        import base64
+        with tempfile.TemporaryDirectory() as tmp:
+            models_dir = Path(tmp)
+            b64 = base64.b64encode(b"imgbytes").decode()
+            with mock.patch.object(webapp, "MODELS_DIR", models_dir):
+                h = self._make_handler(
+                    f"/api/upload?token={webapp.TOKEN}",
+                    body={"data": f"data:image/png;base64,{b64}", "filename": "test.png"},
+                )
+                h.do_POST()
+                self.assertEqual(h.sent["code"], 200)
+                self.assertTrue(self._json_body(h)["path"].startswith("models/uploads/"))
+
+        with mock.patch.object(webapp.webapp_printer_profiles, "upsert_profile", return_value=[{"id": "p1"}]), \
+             mock.patch.object(webapp.webapp_printer_profiles, "get_active_id", return_value="p1"), \
+             mock.patch.object(webapp.webapp_printer_profiles, "activate_profile", return_value={"id": "p1"}):
+            hp = self._make_handler(
+                f"/api/printer-profiles?token={webapp.TOKEN}",
+                body={"id": "p1", "label": "Kobra S1"},
+            )
+            hp.do_POST()
+            self.assertEqual(hp.sent["code"], 200)
+
+            ha = self._make_handler(
+                f"/api/printer-profiles/activate?token={webapp.TOKEN}",
+                body={"id": "p1"},
+            )
+            ha.do_POST()
+            self.assertEqual(ha.sent["code"], 200)
+
+        hl = self._make_handler(
+            f"/api/printer-profiles/lookup?token={webapp.TOKEN}",
+            body={"query": "Anycubic Kobra S1"},
+        )
+        hl._run_child = mock.Mock(return_value=(json.dumps({"printer": "Kobra S1"}), [], ""))
+        hl.do_POST()
+        self.assertEqual(hl.sent["code"], 200)
+        self.assertEqual(self._json_body(hl)["draft"]["printer"], "Kobra S1")
+
+
 if __name__ == "__main__":
     unittest.main()

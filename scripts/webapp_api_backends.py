@@ -242,7 +242,9 @@ def _run_anthropic_loop(backend: dict, system_prompt: str, prompt: str, repo_roo
     return f"(no structured result after {MAX_TOOL_ITERATIONS} tool iterations)", [], "\n".join(log_parts)
 
 
-def _run_openai_compatible_loop(backend: dict, system_prompt: str, prompt: str, repo_root: Path) -> Tuple[str, List[str], str]:
+def _run_openai_compatible_loop(
+    backend: dict, system_prompt: str, prompt: str, repo_root: Path
+) -> Tuple[str, List[str], str]:
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt},
