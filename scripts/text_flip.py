@@ -37,7 +37,7 @@ from shapely.geometry import LinearRing, Polygon
 from skimage import measure
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from three_mf import write_3mf, MATERIAL_COLORS
+from three_mf import MATERIAL_COLORS, write_3mf  # noqa: E402
 
 # Letter-pair table for 180-degree rotation. A pair means "A rotated 180 reads
 # acceptably as B". Self-symmetric letters map to themselves.
@@ -68,26 +68,21 @@ def _letter_polygons(ch, font, font_px):
 
     Returns (polys, bbox) where bbox is (minx, miny, maxx, maxy) in px.
     """
-    # Use a canvas sized to the glyph's actual bbox + padding.
     bbox = font.getbbox(ch)
     w = bbox[2] - bbox[0]
     h = bbox[3] - bbox[1]
     pad = 8
-    cell_w = w + 2 * pad
-    cell_h = h + 2 * pad
-    img = Image.new("L", (cell_w, cell_h), 0)
+    img = Image.new("L", (w + 2 * pad, h + 2 * pad), 0)
     d = ImageDraw.Draw(img)
     d.text((pad - bbox[0], pad - bbox[1]), ch, fill=255, font=font)
 
-    arr = np.array(img)
-    mask = arr > 127
+    mask = np.array(img) > 127
     contours = measure.find_contours(mask.astype(np.uint8), 0.5)
     polys = []
     for c in contours:
         if len(c) < 3:
             continue
-        pts = [(float(col), float(row)) for row, col in c]
-        ring = LinearRing(pts)
+        ring = LinearRing([(float(col), float(row)) for row, col in c])
         if ring.is_valid:
             polys.append(Polygon(ring))
     return polys, (w, h)
@@ -95,13 +90,12 @@ def _letter_polygons(ch, font, font_px):
 
 def _union(polys):
     """Union a list of polygons into one (or None)."""
-    if not polys:
+    valid = [p for p in polys if p.is_valid and not p.is_empty]
+    if not valid:
         return None
-    result = None
-    for p in polys:
-        if not p.is_valid or p.is_empty:
-            continue
-        result = p if result is None else result.union(p)
+    result = valid[0]
+    for p in valid[1:]:
+        result = result.union(p)
     return result
 
 
@@ -114,109 +108,106 @@ def symmetric_glyph(polys_a, polys_b, center_px):
     b = _union(polys_b)
     if a is None and b is None:
         return None
-    if a is None:
-        a = Polygon()
-    if b is None:
-        b = Polygon()
-    # rotate B 180 degrees about the cell center
+    a = a if a is not None else Polygon()
+    b = b if b is not None else Polygon()
     b_rot = affinity.rotate(b, 180, origin=(float(center_px[0]), float(center_px[1])))
     return a.union(b_rot)
 
 
-def main():
+def _extrude_single(poly, depth_mm):
+    try:
+        return trimesh.creation.extrude_polygon(poly, height=depth_mm)
+    except Exception:
+        return None
+
+
+def _extrude_glyph(glyph, depth_mm):
+    m = _extrude_single(glyph, depth_mm)
+    if m is not None:
+        return m
+    parts = [p for p in getattr(glyph, "geoms", ()) if p.geom_type == "Polygon" and not p.is_empty]
+    sub = [mesh for p in parts if (mesh := _extrude_single(p, depth_mm)) is not None]
+    return trimesh.util.concatenate(sub) if sub else None
+
+
+def _build_word_meshes(word, letter_data, cap_px, scale, depth_mm):
+    n = len(word)
+    glyph_meshes = []
+    x_cursor = 0.0
+    for i in range(n):
+        j = n - 1 - i
+        polys_a, (wa, _) = letter_data[word[i]]
+        polys_b, (wb, _) = letter_data[word[j]]
+        center_px = (max(wa, wb) / 2.0, cap_px / 2.0)
+        glyph = symmetric_glyph(polys_a, polys_b, center_px)
+        m = _extrude_glyph(glyph, depth_mm) if glyph is not None else None
+        if m is not None:
+            m.merge_vertices()
+            trimesh.repair.fix_normals(m)
+            m.vertices[:, 0] *= scale
+            m.vertices[:, 1] *= scale
+            m.apply_translation([x_cursor, 0, 0])
+            glyph_meshes.append(m)
+            x_cursor += max(wa, wb) * scale + 4 * scale
+    return glyph_meshes
+
+
+def _parse_args(argv):
     ap = argparse.ArgumentParser(description="180-degree symmetric 3D ambigram")
     ap.add_argument("word", type=str)
     ap.add_argument("--output-dir", type=str, required=True)
     ap.add_argument("--font", type=str, default="/System/Library/Fonts/Supplemental/Arial.ttf")
     ap.add_argument("--height-mm", type=float, default=40.0)
     ap.add_argument("--depth-mm", type=float, default=8.0)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
-    word = args.word.lower()
+
+def _validate_or_exit(word):
     if not word.isalpha():
         sys.exit("only single lowercase words (a-z) are supported in v1")
-
     fails = validate(word)
-    if fails:
-        for i, j, a, b in fails:
-            print(f"position {i} ('{a}') must pair with position {j} ('{b}') — no valid rotation pair",
-                  file=sys.stderr)
-        sys.exit("unsupported word: no clean 180-degree rotation mapping. "
-                 "Try a word using the pairs: bq, dp, nu, mw, ae, and s/o/x/z/l/i.")
+    if not fails:
+        return
+    for i, j, a, b in fails:
+        print(
+            f"position {i} ('{a}') must pair with position {j} ('{b}') — no valid rotation pair",
+            file=sys.stderr,
+        )
+    sys.exit(
+        "unsupported word: no clean 180-degree rotation mapping. "
+        "Try a word using the pairs: bq, dp, nu, mw, ae, and s/o/x/z/l/i."
+    )
 
+
+def main(argv=None):
+    args = _parse_args(argv)
+    word = args.word.lower()
+    _validate_or_exit(word)
     os.makedirs(args.output_dir, exist_ok=True)
 
-    # Render each letter to polygons (font size determines px scale)
     font_px = 200
     font = ImageFont.truetype(args.font, font_px)
-    letter_data = {}
-    for ch in set(word):
-        letter_data[ch] = _letter_polygons(ch, font, font_px)
-
-    # cap height (px) = font ascent + descent (typical letter height)
+    letter_data = {ch: _letter_polygons(ch, font, font_px) for ch in set(word)}
     ascent, descent = font.getmetrics()
-    cap_px = ascent + descent  # ~ height of a tall glyph
+    cap_px = ascent + descent
     scale = args.height_mm / cap_px
 
-    n = len(word)
-    glyph_meshes = []
-    x_cursor = 0.0
-    # Each position i shows the compromise glyph letter[i] UNION rotate180(letter[j])
-    # where j = n-1-i. Placing all n positions makes the whole word exactly
-    # 180-degree symmetric: position i's glyph rotates to position j's glyph.
-    for i in range(n):
-        j = n - 1 - i
-        a, b = word[i], word[j]
-        polys_a, (wa, _) = letter_data[a]
-        polys_b, (wb, _) = letter_data[b]
-
-        center_px = (max(wa, wb) / 2.0, cap_px / 2.0)
-        glyph = symmetric_glyph(polys_a, polys_b, center_px)
-        if glyph is None:
-            continue
-
-        try:
-            m = trimesh.creation.extrude_polygon(glyph, height=args.depth_mm)
-        except Exception:
-            parts = glyph.geoms if hasattr(glyph, "geoms") else []
-            sub = []
-            for p in parts:
-                if p.geom_type == "Polygon" and not p.is_empty:
-                    try:
-                        sub.append(trimesh.creation.extrude_polygon(p, height=args.depth_mm))
-                    except Exception:
-                        continue
-            if not sub:
-                continue
-            m = trimesh.util.concatenate(sub)
-        m.merge_vertices()
-        trimesh.repair.fix_normals(m)
-        m.vertices[:, 0] *= scale
-        m.vertices[:, 1] *= scale
-        m.apply_translation([x_cursor, 0, 0])
-        glyph_meshes.append(m)
-        x_cursor += max(wa, wb) * scale + 4 * scale  # small gap
-
+    glyph_meshes = _build_word_meshes(word, letter_data, cap_px, scale, args.depth_mm)
     if not glyph_meshes:
         sys.exit("no glyphs produced")
 
     mesh = trimesh.util.concatenate(glyph_meshes)
-    # Center the whole word so 180-degree rotation is about the origin.
     center = mesh.bounds.mean(axis=0)
     mesh.apply_translation([-center[0], -center[1], 0])
     out_path = os.path.join(args.output_dir, "ambigram.stl")
     mesh.export(out_path)
-    # Colored 3MF (single material: default PLA + its preview color).
     write_3mf(
         [{"mesh": mesh, "color": MATERIAL_COLORS["PLA"], "name": "PLA"}],
         os.path.join(args.output_dir, "ambigram.3mf"),
     )
 
-    # print the mapping
-    for i in range((n + 1) // 2):
-        j = n - 1 - i
-        print(f"  '{word[i]}' <-> '{word[j]}'", file=sys.stderr)
-
+    for i in range((len(word) + 1) // 2):
+        print(f"  '{word[i]}' <-> '{word[len(word) - 1 - i]}'", file=sys.stderr)
     print(out_path)
 
 

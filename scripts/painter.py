@@ -35,13 +35,13 @@ import trimesh
 from PIL import Image
 from scipy import ndimage
 from scipy.cluster.vq import kmeans2
+from shapely.geometry import LinearRing, Polygon
 from skimage import measure
 from skimage.morphology import closing, disk
-from shapely.geometry import LinearRing, Polygon
 
 # Local colored-3MF writer (same repo).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from three_mf import write_3mf
+from three_mf import write_3mf  # noqa: E402
 
 
 def quantize(img_rgb, k):
@@ -67,7 +67,6 @@ def cleanup_mask(mask, min_region_px=30):
 
 def background_color(labels, k):
     """Return the color index whose pixels most touch the image border."""
-    h, w = labels.shape
     border_pixels = np.concatenate(
         [labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]]
     )
@@ -85,48 +84,54 @@ def _ring_to_polygon(contour, scale):
     return Polygon(ring)
 
 
+def _largest_contour_polygon(comp, scale):
+    contours = measure.find_contours(comp, 0.5)
+    candidates = [p for c in contours if (p := _ring_to_polygon(c, scale)) is not None]
+    if not candidates:
+        return None
+    best = max(candidates, key=lambda p: p.area)
+    return Polygon(best.exterior)
+
+
 def component_polygons(mask, scale):
     """Each connected component -> one solid polygon (outer contour, no holes)."""
     labeled, n = ndimage.label(mask)
-    result = []
-    for comp_id in range(1, n + 1):
-        comp = (labeled == comp_id).astype(np.uint8)
-        contours = measure.find_contours(comp, 0.5)
-        best, best_area = None, -1.0
-        for c in contours:
-            p = _ring_to_polygon(c, scale)
-            if p is not None and p.area > best_area:
-                best, best_area = p, p.area
-        if best is not None:
-            result.append(Polygon(best.exterior))
-    return [p for p in result if p.is_valid and not p.is_empty]
+    polys = [_largest_contour_polygon((labeled == cid).astype(np.uint8), scale) for cid in range(1, n + 1)]
+    return [p for p in polys if p is not None and p.is_valid and not p.is_empty]
+
+
+def _extrude_single_polygon(poly, base_mm, depth_mm):
+    try:
+        m = trimesh.creation.extrude_polygon(poly, height=depth_mm)
+    except Exception:
+        return None
+    m.merge_vertices()
+    trimesh.repair.fix_normals(m)
+    m.apply_translation([0, 0, base_mm])
+    return m
+
+
+def _iter_valid_polygons(geom):
+    if geom is None or geom.is_empty:
+        return
+    parts = geom.geoms if hasattr(geom, "geoms") else [geom]
+    for poly in parts:
+        if poly.geom_type == "Polygon" and not poly.is_empty:
+            yield poly
 
 
 def extrude_polygons(polygons, base_mm, depth_mm):
     """Extrude polygons (or MultiPolygons) into prisms at z in [base, base+depth]."""
-    meshes = []
-    for geom in polygons:
-        # A difference/union can yield a MultiPolygon or GeometryCollection.
-        if geom is None or geom.is_empty:
-            continue
-        parts = geom.geoms if hasattr(geom, "geoms") else [geom]
-        for poly in parts:
-            if poly.geom_type != "Polygon" or poly.is_empty:
-                continue
-            try:
-                m = trimesh.creation.extrude_polygon(poly, height=depth_mm)
-            except Exception:
-                continue
-            m.merge_vertices()
-            trimesh.repair.fix_normals(m)
-            m.apply_translation([0, 0, base_mm])
-            meshes.append(m)
-    if not meshes:
-        return None
-    return trimesh.util.concatenate(meshes)
+    meshes = [
+        mesh
+        for geom in polygons
+        for poly in _iter_valid_polygons(geom)
+        if (mesh := _extrude_single_polygon(poly, base_mm, depth_mm)) is not None
+    ]
+    return trimesh.util.concatenate(meshes) if meshes else None
 
 
-def main():
+def _parse_args(argv):
     ap = argparse.ArgumentParser(description="Image -> per-color 3D bodies")
     ap.add_argument("image", type=str, help="Path to the input image")
     ap.add_argument("--output-dir", type=str, required=True)
@@ -135,8 +140,49 @@ def main():
     ap.add_argument("--base-mm", type=float, default=2.0)
     ap.add_argument("--depth-mm", type=float, default=1.5)
     ap.add_argument("--max-px", type=int, default=256)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def _load_scaled_array(image_path, max_px):
+    img = Image.open(image_path).convert("RGB")
+    w, h = img.size
+    longest = max(w, h)
+    if longest > max_px:
+        ratio = max_px / longest
+        img = img.resize((max(1, int(w * ratio)), max(1, int(h * ratio))), Image.LANCZOS)
+    return np.array(img)
+
+
+def _compute_background_poly(footprint, fg_polys_by_color):
+    fg_union = None
+    for polys in fg_polys_by_color.values():
+        for p in polys:
+            fg_union = p if fg_union is None else fg_union.union(p)
+    return footprint.difference(fg_union) if fg_union is not None else footprint
+
+
+def _export_color_body(output_dir, idx, polys, args, centers, role):
+    mesh = extrude_polygons(polys, args.base_mm, args.depth_mm)
+    if mesh is not None:
+        mesh.export(os.path.join(output_dir, f"color_{idx:02d}.stl"))
+    elif role == "foreground":
+        print(f"note: color {idx} produced no region, skipped", file=sys.stderr)
+    entry = {"index": idx, "rgb": [round(float(c), 1) for c in centers[idx]], "role": role}
+    return entry, mesh
+
+
+def _write_colored_3mf(output_dir, palette, color_meshes, centers):
+    colored = [
+        {"mesh": color_meshes[p["index"]], "color": [int(round(c)) for c in centers[p["index"]]]}
+        for p in palette
+        if p["index"] in color_meshes
+    ]
+    if colored:
+        write_3mf(colored, os.path.join(output_dir, "model.3mf"))
+
+
+def main(argv=None):
+    args = _parse_args(argv)
     if args.colors < 2:
         sys.exit("--colors must be >= 2")
     if args.colors > 4:
@@ -144,91 +190,39 @@ def main():
         args.colors = 4
 
     os.makedirs(args.output_dir, exist_ok=True)
-
-    # --- load + downscale --------------------------------------------------
-    img = Image.open(args.image).convert("RGB")
-    w, h = img.size
-    longest = max(w, h)
-    if longest > args.max_px:
-        ratio = args.max_px / longest
-        img = img.resize((max(1, int(w * ratio)), max(1, int(h * ratio))), Image.LANCZOS)
-    arr = np.array(img)
+    arr = _load_scaled_array(args.image, args.max_px)
     h_px, w_px = arr.shape[:2]
-
-    scale = args.width_mm / w_px  # mm per pixel (square)
+    scale = args.width_mm / w_px
     height_mm = h_px * scale
 
-    # --- quantize ----------------------------------------------------------
     labels, centers = quantize(arr, args.colors)
-
-    # --- identify background ----------------------------------------------
     bg = background_color(labels, args.colors)
-    footprint = Polygon(
-        [(0, 0), (args.width_mm, 0), (args.width_mm, height_mm), (0, height_mm)]
-    )
+    footprint = Polygon([(0, 0), (args.width_mm, 0), (args.width_mm, height_mm), (0, height_mm)])
 
-    # --- build each non-background color's regions -------------------------
-    fg_polys_by_color = {}
-    for k in range(args.colors):
-        if k == bg:
-            continue
-        mask = cleanup_mask(labels == k)
-        fg_polys_by_color[k] = component_polygons(mask, scale)
-
-    # Background region = footprint minus the union of all foreground regions.
-    fg_union = None
-    for k, polys in fg_polys_by_color.items():
-        for p in polys:
-            fg_union = p if fg_union is None else fg_union.union(p)
-    if fg_union is not None:
-        bg_poly = footprint.difference(fg_union)
-    else:
-        bg_poly = footprint
+    fg_polys_by_color = {
+        k: component_polygons(cleanup_mask(labels == k), scale)
+        for k in range(args.colors)
+        if k != bg
+    }
+    bg_poly = _compute_background_poly(footprint, fg_polys_by_color)
 
     palette = []
-    color_meshes = {}  # index -> trimesh (for the colored 3MF)
-
-    # --- background color -------------------------------------------------
-    bg_mesh = extrude_polygons(
-        [bg_poly] if not bg_poly.is_empty else [],
-        args.base_mm,
-        args.depth_mm,
+    color_meshes = {}
+    bg_entry, bg_mesh = _export_color_body(
+        args.output_dir, bg, [bg_poly] if not bg_poly.is_empty else [], args, centers, "background"
     )
-    bg_path = os.path.join(args.output_dir, f"color_{bg:02d}.stl")
+    palette.append(bg_entry)
     if bg_mesh is not None:
-        bg_mesh.export(bg_path)
         color_meshes[bg] = bg_mesh
-    palette.append({"index": bg, "rgb": [round(float(c), 1) for c in centers[bg]],
-                    "role": "background"})
 
-    # --- foreground colors ------------------------------------------------
-    for k in range(args.colors):
-        if k == bg:
-            continue
-        polys = fg_polys_by_color[k]
-        mesh = extrude_polygons(polys, args.base_mm, args.depth_mm)
-        out_path = os.path.join(args.output_dir, f"color_{k:02d}.stl")
+    for k, polys in fg_polys_by_color.items():
+        entry, mesh = _export_color_body(args.output_dir, k, polys, args, centers, "foreground")
+        palette.append(entry)
         if mesh is not None:
-            mesh.export(out_path)
             color_meshes[k] = mesh
-        else:
-            print(f"note: color {k} produced no region, skipped", file=sys.stderr)
-        palette.append({"index": k, "rgb": [round(float(c), 1) for c in centers[k]],
-                        "role": "foreground"})
 
-    # sort palette by index for readability
     palette.sort(key=lambda x: x["index"])
-
-    # --- write a single colored 3MF combining all color meshes -------------
-    colored_meshes = []
-    for p in palette:
-        k = p["index"]
-        mesh = color_meshes.get(k)
-        if mesh is not None:
-            rgb = [int(round(c)) for c in centers[k]]
-            colored_meshes.append({"mesh": mesh, "color": rgb})
-    if colored_meshes:
-        write_3mf(colored_meshes, os.path.join(args.output_dir, "model.3mf"))
+    _write_colored_3mf(args.output_dir, palette, color_meshes, centers)
 
     with open(os.path.join(args.output_dir, "palette.json"), "w") as f:
         json.dump(

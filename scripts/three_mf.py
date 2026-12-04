@@ -58,21 +58,84 @@ def _hex_color(rgb):
     return "#%02X%02X%02X" % tuple(int(c) for c in rgb)
 
 
+def _parse_str_color(value):
+    text = value.strip()
+    if text.startswith("#") and len(text) == 7:
+        return tuple(int(text[i:i + 2], 16) for i in (1, 3, 5))
+    if "," in text:
+        parts = text.split(",")
+        if len(parts) == 3:
+            return tuple(int(p) for p in parts)
+    return None
+
+
 def parse_color(value):
     """Parse 'r,g,b' (or '#RRGGBB' or a name) into an (r,g,b) tuple."""
     if value is None:
         return None
     if isinstance(value, str):
-        value = value.strip()
-        if value.startswith("#") and len(value) == 7:
-            return tuple(int(value[i:i + 2], 16) for i in (1, 3, 5))
-        if "," in value:
-            parts = value.split(",")
-            if len(parts) == 3:
-                return tuple(int(p) for p in parts)
+        return _parse_str_color(value)
     if isinstance(value, (list, tuple)) and len(value) == 3:
         return tuple(int(c) for c in value)
     return None
+
+
+def _append_basematerials(resources, meshes):
+    mat = ET.SubElement(resources, _q("basematerials"))
+    mat.set("id", "1")
+    for i, entry in enumerate(meshes):
+        base = ET.SubElement(mat, _q("base"))
+        base.set("name", entry.get("name") or ("material%d" % i))
+        base.set("displaycolor", _hex_color(entry["color"]))
+
+
+def _append_mesh_vertices(mesh_el, vertices):
+    verts = ET.SubElement(mesh_el, _q("vertices"))
+    for v in vertices:
+        vx = ET.SubElement(verts, _q("vertex"))
+        vx.set("x", "%.6f" % float(v[0]))
+        vx.set("y", "%.6f" % float(v[1]))
+        vx.set("z", "%.6f" % float(v[2]))
+
+
+def _append_mesh_triangles(mesh_el, faces):
+    tris = ET.SubElement(mesh_el, _q("triangles"))
+    for f in faces:
+        t = ET.SubElement(tris, _q("triangle"))
+        t.set("v1", str(int(f[0])))
+        t.set("v2", str(int(f[1])))
+        t.set("v3", str(int(f[2])))
+
+
+def _append_object(resources, build, index, entry):
+    mesh = entry["mesh"]
+    oid = index + 1
+    obj = ET.SubElement(resources, _q("object"))
+    obj.set("id", str(oid))
+    obj.set("type", "model")
+    obj.set("pid", "1")        # reference the basematerials group
+    obj.set("pindex", str(index))  # which <base> entry
+
+    mesh_el = ET.SubElement(obj, _q("mesh"))
+    _append_mesh_vertices(mesh_el, mesh.vertices)
+    _append_mesh_triangles(mesh_el, mesh.faces)
+
+    item = ET.SubElement(build, _q("item"))
+    item.set("objectid", str(oid))
+
+
+def _build_model_xml(meshes):
+    root = ET.Element(_q("model"))
+    root.set("unit", "millimeter")
+    resources = ET.SubElement(root, _q("resources"))
+    build = ET.SubElement(root, _q("build"))
+    _append_basematerials(resources, meshes)
+    for i, entry in enumerate(meshes):
+        _append_object(resources, build, i, entry)
+
+    buf = io.BytesIO()
+    ET.ElementTree(root).write(buf, encoding="utf-8", xml_declaration=True)
+    return buf.getvalue()
 
 
 def write_3mf(meshes, output_path):
@@ -83,52 +146,7 @@ def write_3mf(meshes, output_path):
     The `name` is the material type recorded in the file; `color` is its
     display color. Each mesh becomes one object with its own material.
     """
-    root = ET.Element(_q("model"))
-    root.set("unit", "millimeter")
-
-    resources = ET.SubElement(root, _q("resources"))
-    build = ET.SubElement(root, _q("build"))
-
-    # One basematerials group with one <base> per entry.
-    mat = ET.SubElement(resources, _q("basematerials"))
-    mat.set("id", "1")
-    for i, entry in enumerate(meshes):
-        base = ET.SubElement(mat, _q("base"))
-        base.set("name", entry.get("name") or ("material%d" % i))
-        base.set("displaycolor", _hex_color(entry["color"]))
-
-    # One object per mesh, referencing basematerials[1] index i.
-    for i, entry in enumerate(meshes):
-        mesh = entry["mesh"]
-        oid = i + 1
-
-        obj = ET.SubElement(resources, _q("object"))
-        obj.set("id", str(oid))
-        obj.set("type", "model")
-        obj.set("pid", "1")        # reference the basematerials group
-        obj.set("pindex", str(i))  # which <base> entry
-
-        mesh_el = ET.SubElement(obj, _q("mesh"))
-        verts = ET.SubElement(mesh_el, _q("vertices"))
-        for v in mesh.vertices:
-            vx = ET.SubElement(verts, _q("vertex"))
-            vx.set("x", "%.6f" % float(v[0]))
-            vx.set("y", "%.6f" % float(v[1]))
-            vx.set("z", "%.6f" % float(v[2]))
-        tris = ET.SubElement(mesh_el, _q("triangles"))
-        for f in mesh.faces:
-            t = ET.SubElement(tris, _q("triangle"))
-            t.set("v1", str(int(f[0])))
-            t.set("v2", str(int(f[1])))
-            t.set("v3", str(int(f[2])))
-
-        item = ET.SubElement(build, _q("item"))
-        item.set("objectid", str(oid))
-
-    tree = ET.ElementTree(root)
-    buf = io.BytesIO()
-    tree.write(buf, encoding="utf-8", xml_declaration=True)
-    model_xml = buf.getvalue()
+    model_xml = _build_model_xml(meshes)
 
     content_types = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -154,31 +172,34 @@ def write_3mf(meshes, output_path):
     return output_path
 
 
-def main():
+def _parse_args(argv):
     ap = argparse.ArgumentParser(description="Combine STLs into a colored 3MF")
     ap.add_argument("output", type=str, help="Output .3mf path")
     ap.add_argument("--stl", action="append", default=[], help="Input STL path (repeatable)")
     ap.add_argument("--material", action="append", default=[], help="Material name per STL (repeatable)")
     ap.add_argument("--color", action="append", default=[], help="Optional 'r,g,b' per STL (repeatable)")
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
+
+def _load_mesh_entries(args):
+    import trimesh
+
+    entries = []
+    for i, stl_path in enumerate(args.stl):
+        mesh = trimesh.load(stl_path, force="mesh")
+        material = (args.material[i] if i < len(args.material) else "PLA").upper()
+        raw_color = args.color[i] if i < len(args.color) else None
+        color = parse_color(raw_color) or MATERIAL_COLORS.get(material, (220, 220, 220))
+        entries.append({"mesh": mesh, "color": color, "name": material})
+    return entries
+
+
+def main(argv=None):
+    args = _parse_args(argv)
     if not args.stl:
         sys.exit("at least one --stl is required")
 
-    import trimesh
-
-    meshes = []
-    for i, stl_path in enumerate(args.stl):
-        mesh = trimesh.load(stl_path, force="mesh")
-        material = args.material[i] if i < len(args.material) else "PLA"
-        material = material.upper()
-        color = None
-        if i < len(args.color):
-            color = parse_color(args.color[i])
-        if color is None:
-            color = MATERIAL_COLORS.get(material, (220, 220, 220))
-        meshes.append({"mesh": mesh, "color": color, "name": material})
-
+    meshes = _load_mesh_entries(args)
     write_3mf(meshes, args.output)
     print(f"wrote {args.output} with {len(meshes)} object(s)", file=sys.stderr)
     print(args.output)

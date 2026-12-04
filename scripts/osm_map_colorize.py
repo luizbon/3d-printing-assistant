@@ -55,76 +55,65 @@ def tier_for_height(h):
     return len(TIERS) - 1
 
 
-def main():
+def _parse_args(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--input-dir", required=True, help="dir with osm_cache.json + meta.json")
     ap.add_argument("--output-dir", required=True)
     ap.add_argument("--longest-mm", type=float, default=120.0)
     ap.add_argument("--base-mm", type=float, default=2.0)
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
-    os.makedirs(args.output_dir, exist_ok=True)
 
-    cache_path = os.path.join(args.input_dir, "osm_cache.json")
-    meta_path = os.path.join(args.input_dir, "meta.json")
-    if not os.path.exists(cache_path):
-        sys.exit(f"no osm_cache.json in {args.input_dir} — run osm_map.py first")
-    data = json.load(open(cache_path))
-    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+def _extrude_way(el, lat0, lon0):
+    if el.get("type") != "way":
+        return None
+    geom = el.get("geometry", [])
+    if not (geom and isinstance(geom[0], dict) and "lat" in geom[0]):
+        return None
+    cos_lat = np.cos(np.radians(lat0))
+    pts = [
+        ((p["lon"] - lon0) * M_PER_DEG_LON_EQ * cos_lat, (p["lat"] - lat0) * M_PER_DEG_LAT)
+        for p in geom
+    ]
+    if len(pts) < 3:
+        return None
+    poly = Polygon(pts)
+    if not (poly.is_valid and poly.area > 0):
+        return None
+    h = building_height(el.get("tags", {}))
+    try:
+        m = trimesh.creation.extrude_polygon(poly, height=h)
+        m.merge_vertices()
+        trimesh.repair.fix_normals(m)
+        return tier_for_height(h), m
+    except Exception:
+        return None
 
-    s, w, n, e = meta["bbox"]
-    lat0 = (s + n) / 2.0
-    lon0 = (w + e) / 2.0
 
+def _collect_tier_bodies(data, bbox):
+    s, w, n, e = bbox
+    lat0, lon0 = (s + n) / 2.0, (w + e) / 2.0
     tier_meshes = [[] for _ in TIERS]
-
     for el in data.get("elements", []):
-        if el.get("type") != "way":
-            continue
-        tags = el.get("tags", {})
-        h = building_height(tags)
-        tier = tier_for_height(h)
-        geom = el.get("geometry", [])
-        if not (geom and isinstance(geom[0], dict) and "lat" in geom[0]):
-            continue
-        pts = []
-        for p in geom:
-            lon, lat = p["lon"], p["lat"]
-            x = (lon - lon0) * M_PER_DEG_LON_EQ * np.cos(np.radians(lat0))
-            y = (lat - lat0) * M_PER_DEG_LAT
-            pts.append((x, y))
-        if len(pts) < 3:
-            continue
-        poly = Polygon(pts)
-        if not (poly.is_valid and poly.area > 0):
-            continue
-        try:
-            m = trimesh.creation.extrude_polygon(poly, height=h)
-            m.merge_vertices()
-            trimesh.repair.fix_normals(m)
-            tier_meshes[tier].append(m)
-        except Exception:
-            continue
+        res = _extrude_way(el, lat0, lon0)
+        if res is not None:
+            tier_meshes[res[0]].append(res[1])
+    return [trimesh.util.concatenate(ms) if ms else None for ms in tier_meshes]
 
-    tier_bodies = [trimesh.util.concatenate(ms) if ms else None for ms in tier_meshes]
-    all_bodies = [b for b in tier_bodies if b is not None]
-    if not all_bodies:
-        sys.exit("no buildings found — nothing to colorize")
 
-    combined = trimesh.util.concatenate(all_bodies)
-    bounds = combined.bounds
-    base = trimesh.creation.box(extents=[
-        bounds[1, 0] - bounds[0, 0], bounds[1, 1] - bounds[0, 1], args.base_mm
-    ])
+def _make_base_slab(bounds, base_mm):
+    base = trimesh.creation.box(
+        extents=[bounds[1, 0] - bounds[0, 0], bounds[1, 1] - bounds[0, 1], base_mm]
+    )
     base.apply_translation([
         (bounds[0, 0] + bounds[1, 0]) / 2,
         (bounds[0, 1] + bounds[1, 1]) / 2,
-        args.base_mm / 2,
+        base_mm / 2,
     ])
+    return base
 
-    extents = combined.extents
-    longest = float(max(extents[0], extents[1]))
-    scale = args.longest_mm / longest
+
+def _export_bodies(output_dir, base, tier_bodies, bounds, scale):
     z_offset = -bounds[0, 2]
     xy_min = [bounds[0, 0], bounds[0, 1]]
 
@@ -133,26 +122,48 @@ def main():
         mesh.apply_scale(scale)
         return mesh
 
-    palette = []
-    base_path = os.path.join(args.output_dir, "color_00.stl")
-    finish(base).export(base_path)
-    palette.append({"index": 0, "rgb": [0.85, 0.85, 0.85], "role": "base_slab"})
-
+    finish(base).export(os.path.join(output_dir, "color_00.stl"))
+    palette = [{"index": 0, "rgb": [0.85, 0.85, 0.85], "role": "base_slab"}]
     for i, (label, _, rgb) in enumerate(TIERS):
         body = tier_bodies[i]
         idx = i + 1
         if body is None:
             print(f"note: tier '{label}' had no buildings, skipped", file=sys.stderr)
             continue
-        out_path = os.path.join(args.output_dir, f"color_{idx:02d}.stl")
-        finish(body).export(out_path)
+        finish(body).export(os.path.join(output_dir, f"color_{idx:02d}.stl"))
         palette.append({"index": idx, "rgb": rgb, "role": label})
+    return palette
 
-    json.dump(
-        {"longest_mm": args.longest_mm, "base_mm": args.base_mm, "colors": palette},
-        open(os.path.join(args.output_dir, "palette.json"), "w"),
-        indent=2,
-    )
+
+def main(argv=None):
+    args = _parse_args(argv)
+    os.makedirs(args.output_dir, exist_ok=True)
+    cache_path = os.path.join(args.input_dir, "osm_cache.json")
+    meta_path = os.path.join(args.input_dir, "meta.json")
+    if not os.path.exists(cache_path):
+        sys.exit(f"no osm_cache.json in {args.input_dir} — run osm_map.py first")
+
+    with open(cache_path) as f:
+        data = json.load(f)
+    meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
+
+    tier_bodies = _collect_tier_bodies(data, meta["bbox"])
+    all_bodies = [b for b in tier_bodies if b is not None]
+    if not all_bodies:
+        sys.exit("no buildings found — nothing to colorize")
+
+    combined = trimesh.util.concatenate(all_bodies)
+    bounds = combined.bounds
+    base = _make_base_slab(bounds, args.base_mm)
+    longest = float(max(combined.extents[0], combined.extents[1]))
+    palette = _export_bodies(args.output_dir, base, tier_bodies, bounds, args.longest_mm / longest)
+
+    with open(os.path.join(args.output_dir, "palette.json"), "w") as f:
+        json.dump(
+            {"longest_mm": args.longest_mm, "base_mm": args.base_mm, "colors": palette},
+            f,
+            indent=2,
+        )
     print(f"wrote {len(palette)} color STLs + palette.json to {args.output_dir}", file=sys.stderr)
     print(args.output_dir)
 

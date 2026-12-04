@@ -29,17 +29,15 @@ import math
 import os
 import re
 import sys
-import time
 from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 import requests
 import trimesh
-from shapely.geometry import Polygon, shape
-from shapely.ops import unary_union
+from shapely.geometry import Polygon
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from three_mf import write_3mf, MATERIAL_COLORS
+from three_mf import write_3mf  # noqa: E402
 
 OVERPLANET = "https://overpass-api.de/api/interpreter"
 OVERPLASS_MIRRORS = [
@@ -87,77 +85,42 @@ def _zoom_to_extent_m(lat, zoom):
     return half_w_m
 
 
-def bbox_from_google_maps(url):
-    """Extract (south, west, north, east, label) from a Google Maps URL.
+def _bbox_from_center(lat, lng, val=16.0, unit="z"):
+    if unit == "m":
+        half_m = val / 2.0
+        label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
+    else:
+        half_m = _zoom_to_extent_m(lat, val)
+        label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
+    dlat = half_m / M_PER_DEG_LAT
+    dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
+    return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
 
-    Supports the common forms:
-      - https://www.google.com/maps/@-22.907,-43.126,16z       (center + zoom)
-      - https://maps.google.com/?q=-22.907,-43.126              (search)
-      - https://www.google.com/maps/place/.../@lat,lng,15z      (place)
-      - https://www.google.com/maps?ll=lat,lng&z=16             (query params)
-      - long URLs with !3d<lat>!4d<lng>!<zoom>z
-    """
+
+def bbox_from_google_maps(url):
+    """Extract (south, west, north, east, label) from a Google Maps URL."""
     parsed = urlparse(url)
     qs = parse_qs(parsed.query)
 
-    # 1. @lat,lng,ZOOMz or @lat,lng,ALTITUDEm form (most common for shared links)
-    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)([zm])", unquote(url))
-    if m:
-        lat, lng, val, unit = float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
-        if unit == "m":
-            half_m = val / 2.0
-            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
-        else:
-            half_m = _zoom_to_extent_m(lat, val)
-            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
-        dlat = half_m / M_PER_DEG_LAT
-        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
+    at_pat = r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)([zm])"
+    if m := re.search(at_pat, unquote(url)):
+        return _bbox_from_center(float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4))
 
-    # 2. !3d<lat>!4d<lng> (and optional !<zoom>z or !<alt>m) form
-    m = re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)(?:!(\d+(?:\.\d+)?)([zm]))?", url)
-    if m:
-        lat, lng = float(m.group(1)), float(m.group(2))
+    if m := re.search(r"!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)(?:!(\d+(?:\.\d+)?)([zm]))?", url):
         val = float(m.group(3)) if m.group(3) else 16.0
         unit = m.group(4) if m.group(4) else "z"
-        if unit == "m":
-            half_m = val / 2.0
-            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
-        else:
-            half_m = _zoom_to_extent_m(lat, val)
-            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
-        dlat = half_m / M_PER_DEG_LAT
-        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
+        return _bbox_from_center(float(m.group(1)), float(m.group(2)), val, unit)
 
-    # 3. ?ll=lat,lng&z=zoom
     if "ll" in qs:
         lat, lng = map(float, qs["ll"][0].split(","))
         zoom = float(qs.get("z", ["16"])[0])
-        half_m = _zoom_to_extent_m(lat, zoom)
-        dlat = half_m / M_PER_DEG_LAT
-        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon,
-                f"Google Maps @{lat:.5f},{lng:.5f} z{zoom:g}")
+        return _bbox_from_center(lat, lng, zoom, "z")
 
-    # 4. ?q=... search — geocode it
     if "q" in qs:
-        query = qs["q"][0]
-        return geocode(query)
+        return geocode(qs["q"][0])
 
-    # 5. place URL: last @lat,lng,z or @lat,lng,m in the path
-    m = re.search(r"@(-?\d+\.\d+),(-?\d+\.\d+),(\d+(?:\.\d+)?)([zm])", unquote(parsed.path))
-    if m:
-        lat, lng, val, unit = float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4)
-        if unit == "m":
-            half_m = val / 2.0
-            label = f"Google Maps @{lat:.5f},{lng:.5f} {val:g}m"
-        else:
-            half_m = _zoom_to_extent_m(lat, val)
-            label = f"Google Maps @{lat:.5f},{lng:.5f} z{val:g}"
-        dlat = half_m / M_PER_DEG_LAT
-        dlon = half_m / (M_PER_DEG_LON_EQ * math.cos(math.radians(lat)))
-        return (lat - dlat, lng - dlon, lat + dlat, lng + dlon, label)
+    if m := re.search(at_pat, unquote(parsed.path)):
+        return _bbox_from_center(float(m.group(1)), float(m.group(2)), float(m.group(3)), m.group(4))
 
     sys.exit(f"could not extract a location from Google Maps URL: {url}")
 
@@ -191,7 +154,7 @@ def building_height(tags):
     return 10.0, "fallback"
 
 
-def main():
+def _parse_args(argv):
     ap = argparse.ArgumentParser(description="OSM -> printable city-block model")
     ap.add_argument("--location", type=str, default=None)
     ap.add_argument("--bbox", type=str, default=None, help="south,west,north,east")
@@ -200,135 +163,118 @@ def main():
     ap.add_argument("--longest-mm", type=float, default=120.0)
     ap.add_argument("--base-mm", type=float, default=2.0)
     ap.add_argument("--water", action="store_true")
-    args = ap.parse_args()
+    return ap.parse_args(argv)
 
-    os.makedirs(args.output_dir, exist_ok=True)
 
-    # --- resolve bbox ------------------------------------------------------
+def _resolve_bbox(args):
     if args.bbox:
         s, w, n, e = map(float, args.bbox.split(","))
-        display_name = f"bbox {s},{w},{n},{e}"
-    elif args.maps_url:
-        s, w, n, e, display_name = bbox_from_google_maps(args.maps_url)
-    elif args.location:
-        s, w, n, e, display_name = geocode(args.location)
-    else:
-        sys.exit("provide --location, --bbox, or --maps-url")
+        return s, w, n, e, f"bbox {s},{w},{n},{e}"
+    if args.maps_url:
+        return bbox_from_google_maps(args.maps_url)
+    if args.location:
+        return geocode(args.location)
+    sys.exit("provide --location, --bbox, or --maps-url")
 
-    lat0 = (s + n) / 2.0
-    lon0 = (w + e) / 2.0
 
-    # --- fetch (cached) ----------------------------------------------------
-    cache_path = os.path.join(args.output_dir, "osm_cache.json")
+def _load_or_fetch_data(output_dir, s, w, n, e):
+    cache_path = os.path.join(output_dir, "osm_cache.json")
     if os.path.exists(cache_path):
-        data = json.load(open(cache_path))
-    else:
-        data = fetch_buildings(s, w, n, e)
-        json.dump(data, open(cache_path, "w"))
+        with open(cache_path) as f:
+            return json.load(f)
+    data = fetch_buildings(s, w, n, e)
+    with open(cache_path, "w") as f:
+        json.dump(data, f)
+    return data
 
-    # --- extract building polygons + heights -------------------------------
-    def project(geom):
-        # geom is a GeoJSON-ish dict with 'coordinates'
-        polys = []
-        coords = geom.get("coordinates", [])
-        if geom.get("type") == "Polygon":
-            coords = [coords]
-        for ring in coords:
-            pts = []
-            for lon, lat in ring:
-                x = (lon - lon0) * M_PER_DEG_LON_EQ * np.cos(np.radians(lat0))
-                y = (lat - lat0) * M_PER_DEG_LAT
-                pts.append((x, y))
-            if len(pts) >= 3:
-                p = Polygon(pts)
-                if p.is_valid and p.area > 0:
-                    polys.append(p)
-        return polys
 
+def _extrude_way_mesh(geom, height_m, lat0, lon0):
+    if not (geom and isinstance(geom[0], dict) and "lat" in geom[0]):
+        return None
+    cos_lat = np.cos(np.radians(lat0))
+    pts = [
+        ((p["lon"] - lon0) * M_PER_DEG_LON_EQ * cos_lat, (p["lat"] - lat0) * M_PER_DEG_LAT)
+        for p in geom
+    ]
+    if len(pts) < 3:
+        return None
+    poly = Polygon(pts)
+    if not (poly.is_valid and poly.area > 0):
+        return None
+    try:
+        m = trimesh.creation.extrude_polygon(poly, height=height_m)
+        m.merge_vertices()
+        trimesh.repair.fix_normals(m)
+        return m
+    except Exception:
+        return None
+
+
+def _build_building_meshes(data, lat0, lon0):
     meshes = []
-    n_buildings = 0
-    fallbacks = 0
     height_sources = {"height": 0, "levels": 0, "fallback": 0}
-
     for el in data.get("elements", []):
         if el.get("type") != "way":
             continue
-        tags = el.get("tags", {})
-        h, source = building_height(tags)
+        h, source = building_height(el.get("tags", {}))
         height_sources[source] += 1
-        if source == "fallback":
-            fallbacks += 1
-        geom = el.get("geometry", [])
-        # Overpass 'out geom' gives geometry as a list of {lat, lon} for ways,
-        # or GeoJSON-style. Handle the common list-of-points form.
-        if geom and isinstance(geom[0], dict) and "lat" in geom[0]:
-            pts = []
-            for p in geom:
-                lon, lat = p["lon"], p["lat"]
-                x = (lon - lon0) * M_PER_DEG_LON_EQ * np.cos(np.radians(lat0))
-                y = (lat - lat0) * M_PER_DEG_LAT
-                pts.append((x, y))
-            if len(pts) >= 3:
-                poly = Polygon(pts)
-                if poly.is_valid and poly.area > 0:
-                    try:
-                        m = trimesh.creation.extrude_polygon(poly, height=h)
-                        m.merge_vertices()
-                        trimesh.repair.fix_normals(m)
-                        meshes.append(m)
-                        n_buildings += 1
-                    except Exception:
-                        continue
+        m = _extrude_way_mesh(el.get("geometry", []), h, lat0, lon0)
+        if m is not None:
+            meshes.append(m)
+    return meshes, height_sources
 
-    if not meshes:
-        sys.exit("no buildings found in this area — try a denser/downtown area or a larger bbox")
 
-    mesh = trimesh.util.concatenate(meshes)
-
-    # --- optional base slab + water ---------------------------------------
-    if args.base_mm > 0 or args.water:
-        # compute footprint bounds of all buildings
+def _add_base_and_scale(mesh, base_mm, longest_mm):
+    if base_mm > 0:
         bounds = mesh.bounds
         w_m = bounds[1, 0] - bounds[0, 0]
         d_m = bounds[1, 1] - bounds[0, 1]
-        if args.base_mm > 0:
-            base = trimesh.creation.box(extents=[w_m, d_m, args.base_mm])
-            base.apply_translation([
-                (bounds[0, 0] + bounds[1, 0]) / 2,
-                (bounds[0, 1] + bounds[1, 1]) / 2,
-                args.base_mm / 2,
-            ])
-            mesh = trimesh.util.concatenate([mesh, base])
-
-    # --- scale to target longest edge -------------------------------------
-    extents = mesh.extents
-    longest = float(max(extents[0], extents[1]))
-    scale = args.longest_mm / longest
-    mesh.apply_scale(scale)
-    # seat on Z=0
+        base = trimesh.creation.box(extents=[w_m, d_m, base_mm])
+        base.apply_translation([
+            (bounds[0, 0] + bounds[1, 0]) / 2,
+            (bounds[0, 1] + bounds[1, 1]) / 2,
+            base_mm / 2,
+        ])
+        mesh = trimesh.util.concatenate([mesh, base])
+    longest = float(max(mesh.extents[0], mesh.extents[1]))
+    mesh.apply_scale(longest_mm / longest)
     mesh.apply_translation([-mesh.bounds[0, 0], -mesh.bounds[0, 1], -mesh.bounds[0, 2]])
+    return mesh
 
+
+def main(argv=None):
+    args = _parse_args(argv)
+    os.makedirs(args.output_dir, exist_ok=True)
+    s, w, n, e, display_name = _resolve_bbox(args)
+    data = _load_or_fetch_data(args.output_dir, s, w, n, e)
+
+    meshes, height_sources = _build_building_meshes(data, (s + n) / 2.0, (w + e) / 2.0)
+    if not meshes:
+        sys.exit("no buildings found in this area — try a denser/downtown area or a larger bbox")
+
+    mesh = _add_base_and_scale(trimesh.util.concatenate(meshes), args.base_mm, args.longest_mm)
     out_path = os.path.join(args.output_dir, "map.stl")
     mesh.export(out_path)
-    # Colored 3MF (single material: default PLA + a neutral grey preview).
-    write_3mf(
-        [{"mesh": mesh, "color": (180, 180, 185), "name": "PLA"}],
-        os.path.join(args.output_dir, "map.3mf"),
-    )
+    write_3mf([{"mesh": mesh, "color": (180, 180, 185), "name": "PLA"}], os.path.join(args.output_dir, "map.3mf"))
 
+    n_buildings = len(meshes)
     meta = {
         "display_name": display_name,
         "bbox": [s, w, n, e],
         "buildings": n_buildings,
         "height_sources": height_sources,
-        "fallback_rate": fallbacks / n_buildings if n_buildings else 0,
+        "fallback_rate": height_sources["fallback"] / n_buildings if n_buildings else 0,
         "longest_mm": args.longest_mm,
         "watertight": mesh.is_watertight,
     }
-    json.dump(meta, open(os.path.join(args.output_dir, "meta.json"), "w"), indent=2)
+    with open(os.path.join(args.output_dir, "meta.json"), "w") as f:
+        json.dump(meta, f, indent=2)
 
-    print(f"{n_buildings} buildings, fallback rate {meta['fallback_rate']:.0%}, "
-          f"watertight={mesh.is_watertight}", file=sys.stderr)
+    print(
+        f"{n_buildings} buildings, fallback rate {meta['fallback_rate']:.0%}, "
+        f"watertight={mesh.is_watertight}",
+        file=sys.stderr,
+    )
     print(out_path)
 
 
