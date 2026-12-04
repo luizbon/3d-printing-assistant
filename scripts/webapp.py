@@ -36,7 +36,9 @@ if str(REPO_ROOT) not in sys.path:
 from scripts import webapp_api_backends  # noqa: E402
 from scripts import webapp_harnesses  # noqa: E402
 from scripts import webapp_paths  # noqa: E402
+from scripts import webapp_previews  # noqa: E402
 from scripts import webapp_printer_profiles  # noqa: E402
+from scripts.print_check import service as print_check_service  # noqa: E402
 
 UI_DIR = Path(__file__).resolve().parent / "webapp"
 MODELS_DIR = REPO_ROOT / "models"
@@ -121,6 +123,10 @@ def _format_prompt(label: str, notes: str, params: dict, feature_id: str) -> str
             "--location for a place name or --bbox for S,W,N,E."
         )
     return "\n".join(parts)
+
+
+def _print_check_service():
+    return print_check_service.default_service(REPO_ROOT)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -261,7 +267,8 @@ class Handler(BaseHTTPRequestHandler):
             backend_id = "pi"
         full_prompt = self._structured_prompt(feature_id, params) if feature_id else prompt
         summary, files, log = self._run_child(full_prompt, backend_id)
-        self._json(200, {"summary": summary, "files": files, "log": log})
+        files, checks = webapp_previews.augment(REPO_ROOT, files, _print_check_service())
+        self._json(200, {"summary": summary, "files": files, "checks": checks, "log": log})
 
     def _handle_upload(self):
         """Save a base64-encoded image to models/uploads and return its path."""

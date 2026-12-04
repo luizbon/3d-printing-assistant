@@ -347,9 +347,23 @@ class TestWebappRoutesAndHandlers(unittest.TestCase):
     def test_post_run_and_structured_prompt(self):
         h = self._make_handler(f"/api/run?token={webapp.TOKEN}", body={"prompt": "make cube"})
         h._run_child = mock.Mock(return_value=("ok", ["models/a.stl"], "log"))
-        h.do_POST()
+        fake_report = mock.Mock(
+            printable=True,
+            preview_png="models/a.preview.png",
+            heatmap_png="models/a.heatmap.png",
+            warnings=[],
+        )
+        fake_report.summary_lines.return_value = ["Ready to print"]
+        fake_svc = mock.Mock()
+        fake_svc.assess.return_value = fake_report
+        with mock.patch.object(webapp, "_print_check_service", return_value=fake_svc):
+            h.do_POST()
         self.assertEqual(h.sent["code"], 200)
-        self.assertEqual(self._json_body(h)["summary"], "ok")
+        resp = self._json_body(h)
+        self.assertEqual(resp["summary"], "ok")
+        self.assertIn("models/a.preview.png", resp["files"])
+        self.assertEqual(resp["checks"][0]["printable"], True)
+        self.assertEqual(resp["checks"][0]["summary"], ["Ready to print"])
 
         h_bad = self._make_handler(f"/api/run?token={webapp.TOKEN}", body={})
         h_bad.do_POST()

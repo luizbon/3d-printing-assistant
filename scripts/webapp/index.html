@@ -55,6 +55,11 @@
   .result h3 { margin-top: 0; }
   #summary { white-space: pre-wrap; word-break: break-word; }
   .file { display: block; color: #58a6ff; margin: 4px 0; }
+  .preview { max-width: 100%; border-radius: 6px; border: 1px solid #30363d; margin: 8px 0; display: block; }
+  #checks { margin: 8px 0 12px; }
+  .check-item { padding: 8px 10px; border-radius: 6px; border: 1px solid #30363d; background: #0d1117;
+    margin: 6px 0; font-size: 13px; }
+  .check-item ul { margin: 4px 0 0 18px; padding: 0; }
   pre { background: #010409; padding: 12px; border-radius: 6px; overflow: auto; max-height: 260px;
     font-size: 12px; white-space: pre-wrap; }
   .muted { color: #8b949e; }
@@ -172,6 +177,7 @@
       <div class="result" id="result" hidden>
         <h3>Result</h3>
         <div id="summary"></div>
+        <div id="checks"></div>
         <div id="files"></div>
         <details class="muted"><summary>Show raw log</summary><pre id="log"></pre></details>
       </div>
@@ -187,6 +193,7 @@
   const runBtn = document.getElementById('run');
   const resultEl = document.getElementById('result');
   const summaryEl = document.getElementById('summary');
+  const checksEl = document.getElementById('checks');
   const filesEl = document.getElementById('files');
   const logEl = document.getElementById('log');
 
@@ -578,6 +585,7 @@
     runBtn.disabled = true;
     resultEl.hidden = false;
     summaryEl.textContent = 'working…';
+    checksEl.innerHTML = '';
     filesEl.innerHTML = '';
     logEl.textContent = '';
     try {
@@ -588,12 +596,45 @@
       });
       const d = await r.json();
       summaryEl.textContent = d.summary || '(no summary)';
+      const checks = d.checks || [];
+      checks.forEach(c => {
+        const box = document.createElement('div');
+        box.className = 'check-item';
+        const title = document.createElement('strong');
+        const badge = c.printable === true ? '✅ Ready to print' : (c.printable === false ? '⚠️ Needs attention' : 'ℹ️ Check skipped');
+        title.textContent = badge + ' — ' + (c.file || '');
+        box.appendChild(title);
+        const lines = [...(c.summary || []), ...(c.warnings || []).map(w => 'Note: ' + w)];
+        if (lines.length) {
+          const ul = document.createElement('ul');
+          lines.forEach(line => {
+            const li = document.createElement('li');
+            li.textContent = line;
+            ul.appendChild(li);
+          });
+          box.appendChild(ul);
+        }
+        checksEl.appendChild(box);
+      });
       const files = d.files || [];
-      filesEl.innerHTML = files.map(f => {
+      files.forEach(f => {
         const url = '/api/files/' + encodeURIComponent(f) + '?token=' + token;
-        const isStl = f.toLowerCase().endsWith('.stl') || f.toLowerCase().endsWith('.obj') || f.toLowerCase().endsWith('.3mf');
-        return '<a class="file" href="' + url + '" download="' + (f.split('/').pop()) + '">' + f + (isStl ? ' ⬇' : '') + '</a>';
-      }).join('');
+        const lower = f.toLowerCase();
+        const isModel = lower.endsWith('.stl') || lower.endsWith('.obj') || lower.endsWith('.3mf');
+        const link = document.createElement('a');
+        link.className = 'file';
+        link.href = url;
+        link.download = f.split('/').pop();
+        link.textContent = f + (isModel ? ' ⬇' : '');
+        filesEl.appendChild(link);
+        if (lower.endsWith('.png')) {
+          const img = document.createElement('img');
+          img.className = 'preview';
+          img.src = url;
+          img.alt = f.split('/').pop();
+          filesEl.appendChild(img);
+        }
+      });
       if (!files.length) filesEl.innerHTML = '<span class="muted">(no files)</span>';
       logEl.textContent = d.log || '';
     } catch (e) {
