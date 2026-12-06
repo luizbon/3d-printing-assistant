@@ -21,8 +21,8 @@ into it.
 2. Dispatch the cad-operator agent with the source STL and the named joint list. Tell it
    explicitly to do the following, since this is a different starting point than a plain
    design brief:
-   - Load the STL into FreeCAD and render a preview screenshot (FreeCAD can export a view to
-     an image file headlessly).
+   - Load the STL into Forma (`load("path.stl")` with `--allow-import-dir`) and render a
+     4-view preview screenshot via `forma render --view quad`.
    - Read that screenshot itself (it has the Read tool, which handles images) and estimate
      approximate XYZ coordinates for each named joint based on what it sees.
    - State its interpretation back to the user in plain language before cutting anything —
@@ -34,8 +34,8 @@ into it.
      and socket clearance, and export each piece as a separate STL. Never overwrite the source
      STL — write every piece to a new path, since a bad cut is unrecoverable once the original
      is gone.
-   - Save all the cut pieces as separate bodies in a single new `.FCStd` file (not the
-     original source file, and not one `.FCStd` per piece) — this is the `freecad_file` to
+   - Save the Forma script generating all the cut pieces as separate named parts in a single new
+     `.forma` file (not overwriting the source STL) — this is the `forma_file` to
      record in `data/projects.json`, alongside the list of per-piece STL paths as `stl_file`.
    - If the source STL can't be loaded, or the render/read step fails, say so clearly rather
      than guess at joint placement blind.

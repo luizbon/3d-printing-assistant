@@ -7,8 +7,8 @@ Claude to fetch live data.
 ## Who this is for
 
 You — no prior 3D modeling or CAD experience required, no ability to drive CAD software directly.
-This team exists to translate a plain-language idea into a printable model by driving **FreeCAD**
-locally through its Python API, then take that model through slicing and print troubleshooting.
+This team exists to translate a plain-language idea into a printable model by driving **Forma**
+locally via its headless `Forma-Pipe` engine (`forma` CLI), then take that model through slicing and print troubleshooting.
 
 ## New machine?
 
@@ -21,7 +21,7 @@ locally through its Python API, then take that model through slicing and print t
 | Agent | File | Handles |
 |---|---|---|
 | design-interpreter | `.claude/agents/design-interpreter.md` | Turns a plain-language description or reference photo into a concrete design brief: dimensions, shape, function, constraints |
-| cad-operator | `.claude/agents/cad-operator.md` | Drives local FreeCAD via its Python API to build the model from a design brief |
+| cad-operator | `.claude/agents/cad-operator.md` | Drives local Forma (`forma` CLI / `Forma-Pipe`) to build watertight 3D models from a design brief |
 | print-prep-specialist | `.claude/agents/print-prep-specialist.md` | Slicing: orientation, supports, infill, material and printer settings |
 | print-troubleshooter | `.claude/agents/print-troubleshooter.md` | Diagnoses failed prints, calibration issues, and material problems |
 
@@ -38,7 +38,7 @@ gitignored; only `*.example.*` files are tracked, so this repo is safe to push w
 anything.
 
 - `projects.json` — the log of models in progress or completed: name, status, design brief
-  summary, and file paths (FreeCAD source, exported STL, slicer profile used).
+  summary, and file paths (Forma `.forma` source, exported STL/3MF, slicer profile used).
 - `printer-profile.md` — the printer(s) on hand: model, build volume, nozzle size, materials
   available.
 
@@ -48,7 +48,7 @@ figures mentioned earlier in the conversation — the user may have updated them
 ## Workflow Commands
 
 - `/new-model` — takes an idea from plain-language description through design-interpreter →
-  cad-operator, ending with a FreeCAD file and exported STL ready for print-prep.
+  cad-operator, ending with a Forma `.forma` source file and exported STL ready for print-prep.
 - `/lithophane` — turn a photo into a printable grayscale relief panel (flat or lamp-shade).
 - `/name-plate` — generate a text nameplate or sign, with optional mounting holes.
 - `/qr-code` — generate a scannable 3D QR code from a link, wifi credentials, or text.

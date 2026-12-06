@@ -23,7 +23,7 @@ Build a vase from a profile.
 
 3. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-4. Dispatch the cad-operator agent with the finalized brief to build the model in FreeCAD
+4. Dispatch the cad-operator agent with the finalized brief to build the model in Forma
    (revolve or loft the profile around the vertical axis, apply twist if specified, shell to
    the wall thickness) and export an STL. Update the `data/projects.json` entry with the
    resulting file paths and `status: "ready_to_slice"`.

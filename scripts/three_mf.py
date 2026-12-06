@@ -11,7 +11,7 @@ This module:
   * exports write_3mf(meshes, output_path) — the shared writer every generator
     uses. Each mesh entry is {"mesh": trimesh, "color": (r,g,b), "name": "PLA"}.
   * has a CLI that converts one or more STL files (with --material/--color) into
-    a single 3MF — used by FreeCAD/agent-driven commands that produce STLs.
+    a single 3MF — used by Forma/agent-driven commands that produce STLs.
 
 No third-party deps: zipfile + xml.etree only (trimesh's own 3MF exporter drops
 color, so we write the archive by hand).

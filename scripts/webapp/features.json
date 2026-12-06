@@ -7,7 +7,7 @@
         {
           "id": "new-model",
           "label": "New model from description",
-          "description": "Take a plain-language idea through to a FreeCAD model and STL.",
+          "description": "Take a plain-language idea through to a Forma model and STL.",
           "params": [
             {"key": "description", "label": "What do you want to build?", "type": "text", "required": true, "hint": "Describe shape, function, size in plain language"}
           ],

@@ -1,8 +1,8 @@
 # Forma Integration & Fork Workflow
 
-We use [Forma](https://github.com/luizbon/forma) (our fork of `wrong-nebula/forma`) for headless
-4-view studio preview rendering (`forma render`) and print-readiness DFM checks (`forma-print check`)
-on exported STLs. FreeCAD remains the CAD modelling engine.
+We use [Forma](https://github.com/luizbon/forma) (our fork of `wrong-nebula/forma`) as our headless
+3D CAD modelling engine (`forma eval`), 4-view studio preview renderer (`forma render`), and
+print-readiness DFM checker (`forma-print check`).
 
 ## Fork & Branch Model
 

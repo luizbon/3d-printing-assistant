@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup for the 3D Printing Assistant: Python deps in a local venv,
-# a FreeCAD check, an AI-backend check, and real data/ files from the
+# a Forma check/install, an AI-backend check, and real data/ files from the
 # tracked .example.* templates.
 #
 # Usage: ./setup.sh
@@ -32,34 +32,27 @@ echo "Done. Run scripts with .venv/bin/python3, e.g.:"
 echo "  .venv/bin/python3 scripts/webapp.py"
 echo
 
-# --- FreeCAD detection (macOS + Linux) --------------------------------------
-echo "Checking for FreeCAD ..."
-FREECAD_CMD=""
-if command -v freecadcmd >/dev/null 2>&1; then
-  FREECAD_CMD="$(command -v freecadcmd)"
-elif command -v FreeCADCmd >/dev/null 2>&1; then
-  FREECAD_CMD="$(command -v FreeCADCmd)"
-else
-  for candidate in \
-    "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd" \
-    "/usr/bin/freecadcmd" \
-    "/usr/local/bin/freecadcmd" \
-    "/snap/freecad/current/usr/bin/freecadcmd" \
-    /opt/freecad*/bin/freecadcmd \
-  ; do
-    if [ -x "$candidate" ]; then
-      FREECAD_CMD="$candidate"
-      break
-    fi
-  done
+# --- Forma detection & installation -----------------------------------------
+echo "Checking for Forma (forma + forma-print) ..."
+FORMA_CMD=""
+if [ -n "${FORMA_BIN_DIR:-}" ] && [ -x "${FORMA_BIN_DIR}/forma" ]; then
+  FORMA_CMD="${FORMA_BIN_DIR}/forma"
+elif [ -x ".tools/forma/bin/forma" ]; then
+  FORMA_CMD=".tools/forma/bin/forma"
+elif command -v forma >/dev/null 2>&1; then
+  FORMA_CMD="$(command -v forma)"
 fi
 
-if [ -n "$FREECAD_CMD" ]; then
-  echo "Found FreeCAD: $FREECAD_CMD"
+if [ -n "$FORMA_CMD" ]; then
+  echo "Found Forma: $FORMA_CMD"
+elif command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
+  echo "Installing pinned Forma binaries via just forma-install ..."
+  if ! just forma-install; then
+    echo "Warning: 'just forma-install' failed — cad-operator and print checks need Forma until resolved."
+  fi
 else
-  echo "FreeCAD not found in any common location."
-  echo "The cad-operator agent needs it to build models. Install from:"
-  echo "  https://www.freecad.org/downloads.php"
+  echo "Forma not found, and cargo or just is missing."
+  echo "Install Rust (https://rustup.rs) and just, then run: just forma-install"
 fi
 echo
 
@@ -83,15 +76,14 @@ else
 fi
 echo
 
-# --- Optional Forma print-check binaries -------------------------------------
-echo "Checking for Rust (cargo) and just to install Forma previews/checks ..."
-if command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
-  if ! just forma-install; then
-    echo "Warning: 'just forma-install' failed — previews and print checks will be skipped until resolved."
+# --- Verify Forma print-check binary ----------------------------------------
+if [ ! -x ".tools/forma/bin/forma-print" ] && ! command -v forma-print >/dev/null 2>&1; then
+  if command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
+    echo "Installing forma-print via just forma-install ..."
+    if ! just forma-install; then
+      echo "Warning: 'just forma-install' failed — previews and print checks will be skipped until resolved."
+    fi
   fi
-else
-  echo "cargo or just not found (optional). To enable studio previews and print checks later,"
-  echo "install Rust (https://rustup.rs) and just, then run: just forma-install"
 fi
 echo
 

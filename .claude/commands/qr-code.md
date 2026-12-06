@@ -23,7 +23,7 @@ Build a 3D-printable QR code.
    library (e.g. Python's `qrcode` package). Tell cad-operator to do this itself as the first
    step of its work, since it has Bash access to run Python; if the library isn't available
    locally, cad-operator should say so clearly rather than guess at a workaround, matching its
-   own stated practice for missing FreeCAD.
+   own stated practice for missing Forma.
 
 4. Compose a design brief: the content type and data, the module size, raised/engraved
    choice, base plate dimensions sized to the module grid plus a quiet-zone margin (QR codes
@@ -33,7 +33,7 @@ Build a 3D-printable QR code.
 5. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
 6. Dispatch the cad-operator agent with the finalized brief (including instructions to
-   generate the module grid itself per Step 3 above) to build the model in FreeCAD — one
+   generate the module grid itself per Step 3 above) to build the model in Forma — one
    small raised or recessed prism per "on" module — and export an STL. Update the
    `data/projects.json` entry with the resulting file paths and `status: "ready_to_slice"`.
 

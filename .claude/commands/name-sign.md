@@ -10,9 +10,9 @@ pieces in a contrasting color that press into the pockets.
    the nozzle size is placeholder text or the file doesn't exist, ask the user rather than
    assuming (never invent a data point). Then ask the user for:
    - The text to display
-   - Font — default to a FreeCAD-available sans-serif font if not specified, and name which
-     font was used in the final report. If the user requests a font that isn't available to
-     FreeCAD, say so clearly and fall back to the default rather than guessing.
+   - Font — default to Forma's built-in sans-serif vector font (`text3d`) if not specified,
+     and name which font was used in the final report. If the user requests a custom font that
+     cannot be extruded cleanly, say so clearly and fall back to the default rather than guessing.
    - Sign plate dimensions (width x height x thickness in mm) — if not specified, size the plate
      to fit the text plus a margin at least half the text height on every side, and say so
      explicitly in the final report.
@@ -32,13 +32,13 @@ pieces in a contrasting color that press into the pockets.
 
 3. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-4. Dispatch the cad-operator agent with the finalized brief to build the model in FreeCAD:
+4. Dispatch the cad-operator agent with the finalized brief to build the model in Forma:
    - A base plate with the text subtracted from it as recessed pockets (one body — the
      background color).
    - Inlay text pieces, sized to fit the pockets minus the clearance (one body — the text
      color), so they press in.
-   - Export each body as its own STL (base plate + inlay text), and save all bodies in a single
-     new `.FCStd` file. Record the per-body STL paths in `data/projects.json` as `stl_file`,
+   - Export each body as its own STL (base plate + inlay text), and save the combined `.forma`
+     script as `forma_file`. Record the per-body STL paths in `data/projects.json` as `stl_file`,
      noting which STL is which color.
    - Update the `data/projects.json` entry with `status: "ready_to_slice"`.
 

@@ -6,7 +6,8 @@ Build a text nameplate or sign.
 
 1. Ask the user for:
    - The text to display
-   - Font — default to FreeCAD's standard system sans-serif font if not specified, and name
+   - Font — default to Forma's built-in sans-serif vector font (`text3d`) if not specified
+     (or extrude a requested local font's glyph outlines via Python into `extrude2d`), and name
      which font was used in the final report
    - Plate dimensions (width x height x thickness in mm) — if not specified, size the plate
      to comfortably fit the text at a readable size plus a margin at least half the text
@@ -23,8 +24,8 @@ Build a text nameplate or sign.
 
 3. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-4. Dispatch the cad-operator agent with the finalized brief to build the model in FreeCAD
-   (base plate plus extruded text, using FreeCAD's Draft or Part workbench text tools) and
+4. Dispatch the cad-operator agent with the finalized brief to build the model in Forma
+   (base plate plus raised `text3d("TEXT", height=..., depth=...)` or font-outline `extrude2d`) and
    export an STL. Update the `data/projects.json` entry with the resulting file paths and
    `status: "ready_to_slice"`.
 

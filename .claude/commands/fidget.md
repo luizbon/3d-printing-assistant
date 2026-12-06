@@ -22,7 +22,7 @@ Build a fidget clicker. Ask which variant, then collect parameters:
 4. Add a `data/projects.json` entry with the brief, per-part STL paths as `stl_file` (list), and
    `status: "ready_to_slice"`.
 
-5. (Optional) Dispatch the cad-operator agent to save a `.FCStd` source.
+5. (Optional) Dispatch the cad-operator agent to wrap the parts in a `.forma` scene source.
 
 6. Report: the variant, per-part STL paths, the clearance (and why, if defaulted), and the honest
    assembly/feel notes — test-fit the keycap stem against the real keycap; the printed-spring

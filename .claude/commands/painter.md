@@ -29,8 +29,8 @@ filament on hand, each exported as its own STL for the ACE multi-material unit.
 4. Add a new entry to `data/projects.json` with this brief, the per-body STL paths as `stl_file`
    (a list), and `status: "ready_to_slice"`.
 
-5. (Optional) Dispatch the cad-operator agent to save a `.FCStd` combining the bodies as an
-   editable source, using the FreeCAD 1.1 API notes in `cad-operator.md`.
+5. (Optional) Dispatch the cad-operator agent to save a `.forma` scene combining the bodies
+   via `load(...)` as an editable source.
 
 6. Report back in plain language: how many colors, the k-means color→filament mapping, the size
    chosen (and why, if defaulted), and where the per-color STLs live. Note the ACE unit prints all

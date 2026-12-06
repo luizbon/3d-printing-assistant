@@ -28,11 +28,12 @@ Turn an existing model into a stacking puzzle by cutting it into horizontal laye
 3. Dispatch the cad-operator agent with the source STL and the cut parameters. Tell it explicitly
    to do the following, since this is a mesh/boolean starting point rather than a plain design
    brief:
-   - Load the STL into FreeCAD and read the model's bounding-box height.
+   - Load the STL into Forma (`load("path.stl")` with `--allow-import-dir`) and read the
+     model's bounding-box height from `forma eval --unit mm --json`.
    - Compute the slice planes: if the user gave a slice count, divide the bounding-box height
      evenly into that many layers; if the user gave a target layer thickness, the slice count is
      the bounding-box height divided by that thickness (round to the nearest whole layer).
-   - Cut the mesh along horizontal planes with the boolean tools, leaving a gap of
+   - Cut the mesh along horizontal planes with Forma booleans / `bisect`, leaving a gap of
      `clearance / 2` between each adjacent piece (so the total gap between two assembled pieces
      equals the chosen clearance).
    - If the alignment aid was requested, add one centered peg-and-hole per seam: a peg of
@@ -41,8 +42,8 @@ Turn an existing model into a stacking puzzle by cutting it into horizontal laye
      center.
    - Export each piece as a separate STL, writing every piece to a new path. Never overwrite the
      source STL — a bad cut is unrecoverable once the original is gone.
-   - Save all the cut pieces as separate bodies in a single new `.FCStd` file (not the original
-     source file, and not one `.FCStd` per piece) — this is the `freecad_file` to record in
+   - Save the Forma script generating all cut pieces as separate named parts in a single new
+     `.forma` file (not overwriting the original source file) — this is the `forma_file` to record in
      `data/projects.json`, alongside the list of per-piece STL paths as `stl_file`.
    - If the source STL can't be loaded, or the bounding-box read fails, say so clearly rather
      than guess at cut placement blind.

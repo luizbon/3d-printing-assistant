@@ -3,7 +3,7 @@
     "name": "Example Corp cable clip",
     "status": "ready_to_slice",
     "brief": "Clip to hold a USB-C cable against a desk edge, 20mm wide, snap-fit onto edges up to 15mm thick",
-    "freecad_file": "models/example-cable-clip.FCStd",
+    "forma_file": "models/example-cable-clip.forma",
     "stl_file": "models/example-cable-clip.stl",
     "slicer_profile": null,
     "notes": "Waiting on print-prep pass"

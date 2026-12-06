@@ -31,14 +31,14 @@ Build a lithophane from a photo.
 4. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
 5. Dispatch the cad-operator agent with the finalized brief (including the source photo path)
-   to build the model in FreeCAD and export an STL. Tell cad-operator explicitly that this
+   to build the model in Forma and export an STL. Tell cad-operator explicitly that this
    brief's starting point is a photo, not a plain-geometry description: it needs to convert
    the photo to a grayscale heightmap itself (e.g. via Python's Pillow library, reading pixel
-   brightness and mapping it to per-sample mesh height) before generating the FreeCAD
-   geometry. If Pillow isn't available in the local Python environment, cad-operator should
-   say so clearly rather than guess at a workaround — matching its own stated practice for
-   missing FreeCAD. Update the `data/projects.json` entry with the resulting file paths and
-   `status: "ready_to_slice"`.
+   brightness and mapping it to per-sample mesh height as a Forma script or STL) before
+   generating the final geometry. If Pillow isn't available in the local Python environment,
+   cad-operator should say so clearly rather than guess at a workaround — matching its own stated
+   practice for missing Forma. Update the `data/projects.json` entry with the resulting file paths
+   and `status: "ready_to_slice"`.
 
 6. Report back in plain language what was built, the thickness/resolution choices made (and
    why, for any that were defaulted rather than specified by the user), and where the files

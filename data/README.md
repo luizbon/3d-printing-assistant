@@ -12,7 +12,7 @@ A log of every model in progress or completed. Each entry:
   "name": "Cable clip",
   "status": "in_progress",
   "brief": "Clip to hold a USB-C cable against a desk edge, 20mm wide, snap-fit onto edges up to 15mm thick",
-  "freecad_file": "models/cable-clip.FCStd",
+  "forma_file": "models/cable-clip.forma",
   "stl_file": "models/cable-clip.stl",
   "slicer_profile": null,
   "notes": "Waiting on print-prep pass"

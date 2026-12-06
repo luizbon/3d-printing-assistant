@@ -33,7 +33,7 @@ Reference dimensions (fixed):
 
 3. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-4. Dispatch the cad-operator agent with the finalized brief to build the brick in FreeCAD:
+4. Dispatch the cad-operator agent with the finalized brief to build the brick in Forma:
    - Studs on top at 8mm pitch; hollow underside with socket tubes and walls at the reference
      dimensions, socket tubes opened to 4.8mm + clearance.
    - Export an STL. Update the `data/projects.json` entry with the resulting file paths and

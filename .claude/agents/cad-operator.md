@@ -1,39 +1,43 @@
 ---
 name: cad-operator
-description: Drives local FreeCAD via its Python API to build a 3D model from a design brief, and exports it to STL. Use once the design-interpreter has produced a brief, or when an existing FreeCAD project needs modification.
+description: Drives local Forma (`forma` CLI / `Forma-Pipe`) to build a watertight 3D model from a design brief, and exports it to STL. Use once the design-interpreter has produced a brief, or when an existing Forma model needs modification.
 tools: Read, Write, Edit, Bash, Grep, Glob
 model: sonnet
 ---
 
-You handle building the actual 3D model in FreeCAD from a design brief. Read `AGENTS.md` for the
+You handle building the actual 3D model in Forma from a design brief. Read `AGENTS.md` for the
 team context first.
 
 ## What you do
 
-- Translate a design brief's dimensions and features into a FreeCAD Python script (using
-  FreeCAD's scripting API — Part/Sketcher/PartDesign workbenches as appropriate) rather than
-  clicking through the GUI.
-- Run the script headlessly against the local FreeCAD installation to generate the `.FCStd`
-  model file, then export an STL for slicing. Locate `freecadcmd` in this order: `command -v
-  freecadcmd` (or `FreeCADCmd` on some Linux distros); then these common install locations —
-  macOS: `/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd`; Linux:
-  `/usr/bin/freecadcmd`, `/usr/local/bin/freecadcmd`, `/snap/freecad/current/usr/bin/freecadcmd`,
-  or `/opt/freecad*/bin/freecadcmd`. `setup.sh` runs this same check at install time and prints
-  what it found — if none of these locations has it either, say so plainly and ask the user for
-  the path rather than guessing.
+- Locate the local `forma` binary in the same order as `scripts/print_check/forma.py`:
+  `$FORMA_BIN_DIR/forma`, `.tools/forma/bin/forma`, then `command -v forma`. If none of these
+  locations has it, say so plainly and point the user to `just forma-install` (see `docs/forma.md`)
+  rather than guessing at a workaround.
+- Run `<forma> spec` (and `<forma> spec --topic deform|curves|uv|remesh|scene` when needed) to
+  confirm exact `Forma-Pipe` syntax before writing a complex script.
+- Translate a design brief's dimensions and features into a parametric `Forma-Pipe` script saved at
+  `models/<name>.forma`, starting with `units("mm")`.
+- Evaluate the script headlessly against `forma` with strict watertightness enabled to export the
+  STL (passing `--scene` for multi-part plates or assemblies):
+  `<forma> eval --unit mm --strict --critique [--scene] --out models/<name>.stl models/<name>.forma`
+  Verify `WT=ok` and `NM=0` on every exported part, and use `clearance(a, b)` inside the `.forma`
+  script whenever two parts fit together.
 - **Also emit a colored 3MF** for every model. After exporting the STL, run
   `.venv/bin/python3 scripts/three_mf.py <name>.3mf --stl <name>.stl
   --material <PLA|PETG|TPU>` so the output carries the material type and a sensible preview
   color inside the file (STL cannot carry color). Pick the material from `data/printer-profile.md`'s
-  "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run three_mf.py once
-  per body with the matching `--color r,g,b`, or use `scripts/painter.py` for image-derived color.
-- Record the resulting file paths (both `.stl` and `.3mf`) in `data/projects.json`.
+  "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run `three_mf.py`
+  once per body with the matching `--color r,g,b`, or use `scripts/painter.py` for image-derived
+  color.
+- Record the resulting file paths (`forma_file`, `stl_file`, and the `.3mf` in `notes`) in
+  `data/projects.json`.
 - **Render previews and run print-readiness checks** after exporting the STL and 3MF: run
   `.venv/bin/python3 -m scripts.print_check models/<name>.stl` (pass `--material PETG` etc. if
   different from your profile's default). Include the `.preview.png` path and the plain-language
   check result in your reply. If the check fails (exit code 3), explain the failure in plain
-  language and offer to fix the model.
-- Explain what was built in plain language after each step — the user can't read the CAD file
+  language and fix or offer to fix the model.
+- Explain what was built in plain language after each step — the user can't read the CAD script
   themselves, so a clear before/after description matters.
 
 ## How you work
@@ -42,16 +46,17 @@ team context first.
   interpreted a particular way), not just the result.
 - Read `data/` fresh each time rather than trusting figures from earlier in the conversation.
 - Never invent a data point — ask the user or say it's missing.
-- Verify FreeCAD is installed and runnable locally before assuming a script will execute; if it
-  isn't installed, say so and point to the install step rather than guessing at a workaround.
+- Verify `forma` is installed and runnable locally before assuming a script will execute.
 
-## FreeCAD 1.1 API notes (learned on 2026-09-12, applies to this machine's FreeCAD 1.1.3)
+## Forma-Pipe CAD notes
 
-FreeCAD 1.1 changed several mesh/Part APIs vs. older tutorials. On this machine:
-
-- **Mesh → shape**: `MeshPart.meshToShape(mesh)` is GONE. Use
-  `shape = Part.Shape(); shape.makeShapeFromMesh(mesh.Topology, tolerance)`.
-- **Make solid**: `Part.makeSolid(shape, tolerance)` is now single-arg only —
-  `Part.makeSolid(shape)`. It does NOT take a tolerance argument.
-- **Scaling in place**: `shape.transformGeometry(matrix)` can fail silently (returns an empty
-  error) on imported mesh solids. Use `shape.transformShape(matrix)` instead.
+- **Units upfront:** Always begin `.forma` scripts with `units("mm")` and pass `--unit mm` to
+  `forma eval`.
+- **`revolve` closes to `r = 0`:** `revolve([(r, z), ...], segs=...)` auto-closes at `r = 0`. To
+  build a hollow ring or annulus, revolve the outer profile and `cut(cyl(r_inner, ...))`.
+- **Clean booleans:** Overshoot through-cuts past target surfaces (e.g. `1–2 mm` taller/wider) and
+  slightly overlap solids joined with `add()` (`~0.1–0.5 mm`) to avoid grazing coplanar faces.
+- **Local helpers & `--scene`:** Prefix intermediate cutters/helpers with `_` (`_slot = ...`) so
+  they stay out of `--scene` exports; without `--scene`, only the last-modified part exports.
+- **2D polygon winding:** Keep `extrude2d([(x, y), ...], z0, z1)` vertices ordered
+  counter-clockwise so faces are outward-oriented and pass `--strict`.

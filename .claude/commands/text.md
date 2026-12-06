@@ -6,9 +6,9 @@ Build free-form extruded 3D text.
 
 1. Ask the user for:
    - The text to display
-   - Font — default to a FreeCAD-available sans-serif font if not specified, and name which
-     font was used in the final report. If the user requests a specific font that isn't
-     available to FreeCAD, say so clearly and fall back to the default rather than guessing.
+   - Font — default to Forma's built-in sans-serif vector font (`text3d`) if not specified,
+     and name which font was used in the final report. If the user requests a custom font, extrude
+     its glyph outlines via Python into `extrude2d` or fall back clearly rather than guessing.
    - Text height (cap height) in mm — the height of a capital letter — default 20mm if not
      specified, flagged as a default.
    - Extrusion depth in mm — how far the text is raised/stands out — default 3mm if not
@@ -21,8 +21,9 @@ Build free-form extruded 3D text.
 
 3. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-4. Dispatch the cad-operator agent with the finalized brief to build the model in FreeCAD
-   (extrude the text, optionally onto a backing plate, using FreeCAD's Draft/Part text tools)
+4. Dispatch the cad-operator agent with the finalized brief to build the model in Forma
+   (extrude the text with `text3d("TEXT", height=..., depth=...)` or font-outline `extrude2d`,
+   optionally onto a backing plate)
    and export an STL. Update the `data/projects.json` entry with the resulting file paths and
    `status: "ready_to_slice"`.
 

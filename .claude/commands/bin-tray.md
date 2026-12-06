@@ -27,7 +27,7 @@ Build a storage bin or sorting tray.
 
 4. Add a new entry to `data/projects.json` with this brief, `status: "brief_in_progress"`.
 
-5. Dispatch the cad-operator agent with the finalized brief to build the model in FreeCAD (a
+5. Dispatch the cad-operator agent with the finalized brief to build the model in Forma (a
    shelled box with optional divider walls and label area) and export an STL. Update the
    `data/projects.json` entry with the resulting file paths and `status: "ready_to_slice"`.
 

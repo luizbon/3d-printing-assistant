@@ -22,7 +22,7 @@ Build a real-world city-block model from OpenStreetMap.
 
 4. Update the `data/projects.json` entry with the STL path and `status: "ready_to_slice"`.
 
-5. (Optional) Dispatch the cad-operator agent for a `.FCStd` source.
+5. (Optional) Dispatch the cad-operator agent for a `.forma` scene source.
 
 6. Report: the location/extent, building count, height-source fallback rate, scale (and why, if
    defaulted), and where files live. Note it fetched live OSM data (cached), and that OSM is

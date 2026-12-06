@@ -22,7 +22,7 @@ Turn a word into a printable rotational ambigram: text that reads the same when 
 
 4. Add a `data/projects.json` entry with the brief, the STL path, and `status: "ready_to_slice"`.
 
-5. (Optional) Dispatch the cad-operator agent to save a `.FCStd` editable source.
+5. (Optional) Dispatch the cad-operator agent to save a `.forma` editable source.
 
 6. Report back: the letter-pair mappings, the symmetry guarantee (exact 180°), the legibility
    caveat (a geometric ambigram bounded by the pair table — not designer/diffusion quality), and
