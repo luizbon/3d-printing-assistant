@@ -68,6 +68,18 @@ def _parse_nozzle(raw_nozzle: Optional[str]) -> float:
     return float(match.group(1)) if match else 0.4
 
 
+def normalize_nozzle_type(raw_nozzle_type: Optional[str]) -> str:
+    """Normalise free-text nozzle material to a canonical identifier."""
+    if not raw_nozzle_type:
+        return "brass"
+    cleaned = raw_nozzle_type.strip().lower()
+    if "hardened" in cleaned or cleaned == "hs" or " hs" in cleaned:
+        return "hardened_steel"
+    if "stainless" in cleaned:
+        return "stainless_steel"
+    return "brass"
+
+
 def _map_material(raw_material: str) -> tuple[str, list[str]]:
     trimmed = raw_material.strip()
     upper = trimmed.upper()
@@ -93,7 +105,10 @@ def load_print_target(md_path: Path, material_override: Optional[str] = None) ->
     fields = _parse_fields(md_path.read_text())
     printer_name = fields.get("printer") or ""
     printer_id = _map_printer(printer_name)
-    nozzle_mm = _parse_nozzle(fields.get("nozzle size"))
+    raw_nozzle_size = fields.get("nozzle size")
+    nozzle_mm = _parse_nozzle(raw_nozzle_size)
+    raw_nozzle_type = fields.get("nozzle type") or raw_nozzle_size
+    nozzle_type = normalize_nozzle_type(raw_nozzle_type)
 
     if material_override and material_override.strip():
         raw_material = material_override.strip()
@@ -110,5 +125,6 @@ def load_print_target(md_path: Path, material_override: Optional[str] = None) ->
         material_id=material_id,
         nozzle_mm=nozzle_mm,
         printer_name=printer_name,
+        nozzle_type=nozzle_type,
         warnings=warnings,
     )

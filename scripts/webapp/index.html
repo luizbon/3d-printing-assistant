@@ -119,6 +119,16 @@
       <input type="text" id="pp-nozzle" placeholder="e.g. 0.4mm">
     </div>
     <div class="field">
+      <label for="pp-nozzle-type">Nozzle type</label>
+      <select id="pp-nozzle-type">
+        <option value="">Default (Brass)</option>
+        <option value="Brass">Brass</option>
+        <option value="Hardened steel">Hardened steel</option>
+        <option value="Stainless steel">Stainless steel</option>
+        <option value="Carbide / Ruby">Carbide / Ruby</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="pp-materials">Materials on hand</label>
       <input type="text" id="pp-materials" placeholder="e.g. PLA, PETG">
     </div>
@@ -384,7 +394,7 @@
   // --- printer profile management (settings panel tab) -----------------------
   const printerListEl = document.getElementById('printer-list');
   let editingProfileId = null;
-  const PP_FIELD_IDS = ['pp-label', 'pp-printer', 'pp-build-volume', 'pp-nozzle', 'pp-materials', 'pp-slicer', 'pp-notes'];
+  const PP_FIELD_IDS = ['pp-label', 'pp-printer', 'pp-build-volume', 'pp-nozzle', 'pp-nozzle-type', 'pp-materials', 'pp-slicer', 'pp-notes'];
 
   async function loadPrinterProfileList() {
     try {
@@ -437,6 +447,7 @@
     document.getElementById('pp-printer').value = fields.printer || '';
     document.getElementById('pp-build-volume').value = fields.build_volume || '';
     document.getElementById('pp-nozzle').value = fields.nozzle_size || '';
+    document.getElementById('pp-nozzle-type').value = fields.nozzle_type || '';
     document.getElementById('pp-materials').value = fields.materials || '';
     document.getElementById('pp-slicer').value = fields.slicer || '';
     document.getElementById('pp-notes').value = fields.notes || '';
@@ -485,6 +496,7 @@
       printer: document.getElementById('pp-printer').value.trim(),
       build_volume: document.getElementById('pp-build-volume').value.trim(),
       nozzle_size: document.getElementById('pp-nozzle').value.trim(),
+      nozzle_type: document.getElementById('pp-nozzle-type').value.trim(),
       materials: document.getElementById('pp-materials').value.trim(),
       slicer: document.getElementById('pp-slicer').value.trim(),
       notes: document.getElementById('pp-notes').value.trim(),

@@ -18,8 +18,11 @@ print successfully. Read `AGENTS.md` for the team context first.
   direction.
 - Recommend infill percentage, wall count, and support settings appropriate to the object's
   function (decorative vs. functional/load-bearing).
-- Recommend material and printer settings based on `data/printer-profile.md` (nozzle size, build
-  volume, materials on hand).
+- Recommend material and printer settings based on `data/printer-profile.md` (nozzle size, nozzle
+  type — e.g. brass vs hardened steel melt-temp/flow offsets, build volume, slicer, materials on hand).
+- When project-specific process overrides are needed (e.g. solid floors, wall count, speed caps),
+  embed them directly into the `.3mf` via `scripts/three_mf.py --process-settings` so both single-
+  and multi-filament `.3mf` files carry the slicer, per-filament, and per-nozzle parameters.
 
 ## How you work
 

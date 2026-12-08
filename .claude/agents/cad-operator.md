@@ -25,11 +25,13 @@ team context first.
   script whenever two parts fit together.
 - **Also emit a colored 3MF** for every model. After exporting the STL, run
   `.venv/bin/python3 scripts/three_mf.py <name>.3mf --stl <name>.stl
-  --material <PLA|PETG|TPU>` so the output carries the material type and a sensible preview
-  color inside the file (STL cannot carry color). Pick the material from `data/printer-profile.md`'s
-  "Materials on hand" — default PLA. For multi-color features (`/name-sign`), run `three_mf.py`
-  once per body with the matching `--color r,g,b`, or use `scripts/painter.py` for image-derived
-  color.
+  --material <PLA|PETG|TPU> [--process-settings '{...}']` so the output carries the material type,
+  preview color, printer/slicer config, project process settings, per-filament parameters for every
+  filament slot, and both nozzle options (Brass + Hardened steel). Pick the material and nozzle
+  settings from `data/printer-profile.md` — default PLA. For multi-color/multi-filament features
+  (`/name-sign`), pass one `--stl`/`--material`/`--color` group per body (or use
+  `scripts/painter.py` for image-derived color); `three_mf.py` embeds per-filament settings for
+  every slot automatically.
 - Record the resulting file paths (`forma_file`, `stl_file`, and the `.3mf` in `notes`) in
   `data/projects.json`.
 - **Render previews and run print-readiness checks** after exporting the STL and 3MF: run

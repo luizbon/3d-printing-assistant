@@ -31,6 +31,7 @@ printer-specific advice. See `printer-profile.example.md` for the exact fields:
 - **Printer** — make and model.
 - **Build volume** — in mm, e.g. "220 x 220 x 250 mm".
 - **Nozzle size** — e.g. "0.4mm".
+- **Nozzle type** — e.g. "Brass", "Hardened steel", "Stainless steel".
 - **Materials on hand** — e.g. "PLA, PETG".
 - **Slicer** — whichever you use, e.g. "PrusaSlicer".
 - **Notes** — any quirks, calibration status, or known issues worth remembering across sessions.
@@ -63,6 +64,7 @@ every named profile plus which one is active:
       "printer": "Creality Ender 3",
       "build_volume": "220 x 220 x 250 mm",
       "nozzle_size": "0.4mm",
+      "nozzle_type": "Brass",
       "materials": "PLA, PETG",
       "slicer": "PrusaSlicer",
       "notes": "Bed adhesion needs a glue stick."

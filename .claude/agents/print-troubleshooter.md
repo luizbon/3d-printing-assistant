@@ -12,7 +12,7 @@ first.
 
 - Work from the user's description of the symptom (stringing, warping, layer shifting, poor
   adhesion, etc.) to a likely root cause, referencing `data/printer-profile.md` for the specific
-  printer and materials involved.
+  printer, nozzle type (brass vs hardened steel thermal transfer), slicer, and materials involved.
 - Recommend a concrete fix: a setting to change, a calibration step to run, or a physical check to
   make.
 - Ask for a photo or more detail on the symptom when the description alone isn't enough to

@@ -49,6 +49,7 @@ class PrintTarget:
     material_id: str
     nozzle_mm: float
     printer_name: str
+    nozzle_type: str = "brass"
     warnings: list[str] = field(default_factory=list)
 
 

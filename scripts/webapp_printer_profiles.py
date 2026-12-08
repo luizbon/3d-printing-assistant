@@ -23,7 +23,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 PROFILES_FILE = DATA_DIR / "printer-profiles.json"
 PROFILE_MD_FILE = DATA_DIR / "printer-profile.md"
 
-FIELDS = ["printer", "build_volume", "nozzle_size", "materials", "slicer", "notes"]
+FIELDS = ["printer", "build_volume", "nozzle_size", "nozzle_type", "materials", "slicer", "notes"]
 
 
 def _load_store() -> dict:
@@ -88,6 +88,7 @@ def render_markdown(profile: dict) -> str:
         f"- **Printer**: {profile.get('printer', '')}",
         f"- **Build volume**: {profile.get('build_volume', '')}",
         f"- **Nozzle size**: {profile.get('nozzle_size', '')}",
+        f"- **Nozzle type**: {profile.get('nozzle_type', '')}",
         f"- **Materials on hand**: {profile.get('materials', '')}",
         f"- **Slicer**: {profile.get('slicer', '')}",
         "",

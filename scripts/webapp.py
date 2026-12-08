@@ -67,13 +67,14 @@ PRINTER_LOOKUP_PROMPT_TEMPLATE = (
     "create any files for this request (`files` must be an empty list). "
     "Your `summary` value must be a JSON-encoded object AS A STRING with exactly these keys: "
     'printer (full name), build_volume (e.g. "220 x 220 x 250 mm"), nozzle_size (e.g. "0.4mm"), '
+    'nozzle_type (e.g. "Brass" or "Hardened steel"), '
     "materials (comma-separated common materials), slicer (a commonly used slicer for it, or empty "
     "if none is standard), notes (any caveats). If you cannot find reliable specs for a field, "
     "leave it an empty string and explain why in notes rather than guessing a number. "
     "Example summary value (as a string): "
     '"{{\\"printer\\": \\"Creality Ender 3 V2\\", \\"build_volume\\": \\"220 x 220 x 250 mm\\", '
-    '\\"nozzle_size\\": \\"0.4mm\\", \\"materials\\": \\"PLA, PETG, TPU\\", \\"slicer\\": \\"Cura or '
-    'PrusaSlicer\\", \\"notes\\": \\"\\"}}"'
+    '\\"nozzle_size\\": \\"0.4mm\\", \\"nozzle_type\\": \\"Brass\\", \\"materials\\": \\"PLA, PETG, TPU\\", '
+    '\\"slicer\\": \\"Cura or PrusaSlicer\\", \\"notes\\": \\"\\"}}"'
 )
 
 GET_ROUTES = {

@@ -31,6 +31,7 @@ class TestPrinterProfileStorage(unittest.TestCase):
             "printer": "Creality Ender 3",
             "build_volume": "220 x 220 x 250 mm",
             "nozzle_size": "0.4mm",
+            "nozzle_type": "Hardened steel",
             "materials": "PLA, PETG",
             "slicer": "PrusaSlicer",
             "notes": "Bed adhesion needs a glue stick.",
@@ -92,6 +93,7 @@ class TestPrinterProfileStorage(unittest.TestCase):
         self.assertIn("Creality Ender 3", md)
         self.assertIn("220 x 220 x 250 mm", md)
         self.assertIn("0.4mm", md)
+        self.assertIn("Hardened steel", md)
         self.assertIn("PLA, PETG", md)
         self.assertIn("PrusaSlicer", md)
         self.assertIn("Bed adhesion needs a glue stick.", md)

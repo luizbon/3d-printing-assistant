@@ -2,7 +2,7 @@
 
 import pytest
 
-from scripts.print_check.profile import PrinterProfileError, load_print_target
+from scripts.print_check.profile import PrinterProfileError, load_print_target, normalize_nozzle_type
 
 
 def test_load_print_target_kobra_s1_default_first_material(tmp_path):
@@ -12,14 +12,24 @@ def test_load_print_target_kobra_s1_default_first_material(tmp_path):
         "- **Printer**: Anycubic Kobra S1 (with ACE multi-material unit)\n"
         "- **Build volume**: 250 x 250 x 250 mm\n"
         "- **Nozzle size**: 0.4mm\n"
+        "- **Nozzle type**: Hardened steel\n"
         "- **Materials on hand**: PLA, PETG, TPU 68D\n"
     )
     target = load_print_target(md)
     assert target.printer_id == "anycubic_kobra_s1"
     assert target.material_id == "PLA"
     assert target.nozzle_mm == 0.4
+    assert target.nozzle_type == "hardened_steel"
     assert target.printer_name == "Anycubic Kobra S1 (with ACE multi-material unit)"
     assert target.warnings == []
+
+
+def test_normalize_nozzle_type_variants():
+    assert normalize_nozzle_type(None) == "brass"
+    assert normalize_nozzle_type("Brass") == "brass"
+    assert normalize_nozzle_type("Hardened steel") == "hardened_steel"
+    assert normalize_nozzle_type("HS") == "hardened_steel"
+    assert normalize_nozzle_type("Stainless steel") == "stainless_steel"
 
 
 def test_load_print_target_tpu_68d_override_emits_stiffness_warning(tmp_path):
