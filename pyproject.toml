@@ -1,8 +1,6 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-markers = ["e2e: end-to-end browser tests"]
-addopts = "-m 'not e2e'"
 
 [tool.ruff]
 target-version = "py39"
@@ -15,12 +13,10 @@ select = ["E", "F", "W"]
 source = ["scripts"]
 
 [tool.mutmut]
-source_paths = ["scripts/print_check/", "scripts/webapp_previews.py"]
-also_copy = ["scripts/webapp_paths.py"]
+source_paths = ["scripts/print_check/"]
 pytest_add_cli_args_test_selection = [
     "tests/test_print_check_domain.py",
     "tests/test_print_check_profile.py",
     "tests/test_print_check_forma.py",
     "tests/test_print_check_service.py",
-    "tests/test_webapp_previews.py",
 ]

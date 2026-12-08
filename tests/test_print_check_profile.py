@@ -29,6 +29,7 @@ def test_normalize_nozzle_type_variants():
     assert normalize_nozzle_type("Brass") == "brass"
     assert normalize_nozzle_type("Hardened steel") == "hardened_steel"
     assert normalize_nozzle_type("HS") == "hardened_steel"
+    assert normalize_nozzle_type("0.4mm HS") == "hardened_steel"
     assert normalize_nozzle_type("Stainless steel") == "stainless_steel"
 
 
@@ -107,5 +108,5 @@ def test_load_print_target_missing_file_raises_clear_error(tmp_path):
         load_print_target(missing)
     assert str(exc_info.value) == (
         f"Printer profile not found at {missing}. "
-        "Please set up a printer profile in the web UI or data/printer-profile.md."
+        "Please set up a printer profile in data/printer-profile.md (see data/README.md)."
     )

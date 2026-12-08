@@ -19,7 +19,7 @@ forma-test:
 lint:
     .venv/bin/ruff check scripts tests
 
-# Run unit and integration tests (excluding browser e2e)
+# Run unit and integration tests
 test:
     .venv/bin/python -m pytest -q
 
@@ -40,16 +40,6 @@ mutation:
         echo "Mutation check failed: surviving mutants found." >&2
         exit 1
     fi
-
-# Run Playwright end-to-end browser tests
-e2e:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if ! .venv/bin/python -c "import playwright" >/dev/null 2>&1; then
-        echo "Playwright missing. Run: .venv/bin/pip install -r requirements-dev.txt && .venv/bin/playwright install chromium" >&2
-        exit 1
-    fi
-    .venv/bin/python -m pytest -m e2e -q
 
 # Full preflight validation
 preflight: lint test crap

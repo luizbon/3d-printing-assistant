@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup for the 3D Printing Assistant: Python deps in a local venv,
-# a Forma check/install, an AI-backend check, and real data/ files from the
+# a Forma check/install, an AI CLI check, and real data/ files from the
 # tracked .example.* templates.
 #
 # Usage: ./setup.sh
@@ -28,8 +28,9 @@ fi
 echo "Installing Python dependencies into .venv/ ..."
 .venv/bin/pip install --quiet --upgrade pip
 .venv/bin/pip install --quiet -r requirements.txt
-echo "Done. Run scripts with .venv/bin/python3, e.g.:"
-echo "  .venv/bin/python3 scripts/webapp.py"
+echo "Done. Run print checks and 3MF exports with .venv/bin/python3, e.g.:"
+echo "  .venv/bin/python3 -m scripts.print_check models/<name>.stl"
+echo "  .venv/bin/python3 scripts/three_mf.py models/<name>.3mf --stl models/<name>.stl"
 echo
 
 # --- Forma detection & installation -----------------------------------------
@@ -56,23 +57,21 @@ else
 fi
 echo
 
-# --- AI backend check --------------------------------------------------------
-echo "Checking for a local AI harness (pi, claude, agy, cursor-agent) ..."
-FOUND_HARNESS=""
-for harness in pi claude agy cursor-agent; do
-  if command -v "$harness" >/dev/null 2>&1; then
-    FOUND_HARNESS="$FOUND_HARNESS $harness"
+# --- AI CLI check -----------------------------------------------------------
+echo "Checking for a local AI coding CLI (claude, agy, pi, cursor-agent) ..."
+FOUND_CLI=""
+for cli in claude agy pi cursor-agent; do
+  if command -v "$cli" >/dev/null 2>&1; then
+    FOUND_CLI="$FOUND_CLI $cli"
   fi
 done
 
-if [ -n "$FOUND_HARNESS" ]; then
-  echo "Found:$FOUND_HARNESS"
+if [ -n "$FOUND_CLI" ]; then
+  echo "Found:$FOUND_CLI"
 else
   echo "No local AI CLI found on PATH."
-  echo "You can either install one (e.g. Claude Code: https://claude.com/claude-code),"
-  echo "or skip that entirely and configure an API key instead: start the web app"
-  echo "(scripts/webapp.py) and use the gear icon next to the Agent dropdown to add"
-  echo "an Anthropic or OpenAI-compatible backend."
+  echo "Install Claude Code (https://claude.com/claude-code) or another local AI CLI"
+  echo "that reads AGENTS.md / CLAUDE.md, then open this repository and run /new-model."
 fi
 echo
 
@@ -102,5 +101,5 @@ done
 echo
 
 echo "== Setup complete =="
-echo "Next: fill in data/projects.json and data/printer-profile.md, then run:"
-echo "  .venv/bin/python3 scripts/webapp.py"
+echo "Next: update data/printer-profile.md (see data/README.md), then open this repo"
+echo "in Claude Code (or your local AI CLI) and run /new-model."

@@ -39,8 +39,8 @@ anything.
 
 - `projects.json` — the log of models in progress or completed: name, status, design brief
   summary, and file paths (Forma `.forma` source, exported STL/3MF, slicer profile used).
-- `printer-profile.md` — the printer(s) on hand: model, build volume, nozzle size, materials
-  available.
+- `printer-profile.md` — the printer(s) on hand: model, build volume, nozzle size, nozzle type
+  (`Brass`, `Hardened steel`, etc.), materials available, and slicer.
 
 Before answering, agents should read the current files in `data/` fresh rather than relying on
 figures mentioned earlier in the conversation — the user may have updated them.
@@ -68,14 +68,18 @@ figures mentioned earlier in the conversation — the user may have updated them
 - `/text-flip` — generate an exactly 180°-symmetric 3D ambigram (text flip) from a word.
 - `/fidget` — generate a printable fidget clicker (keyboard-key or fully-printed-spring variants).
 - `/map` — generate a printable real-world 3D map from OpenStreetMap building footprints.
-- `/webapp` — start the local web app (browser UI + LLM-in-the-loop server).
 
-## Print checks (Forma)
+## Print checks & `.3mf` packaging
 
-After exporting any STL, run `.venv/bin/python3 -m scripts.print_check <stl>` (or let the web UI
-run it automatically) to generate `<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language
-printability report tailored to `data/printer-profile.md`. See [docs/forma.md](docs/forma.md) for
-the pinned fork, fix loop, and findings log.
+After exporting any STL, run `.venv/bin/python3 -m scripts.print_check <stl>` to generate
+`<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language printability report tailored to
+`data/printer-profile.md`. See [docs/forma.md](docs/forma.md) for the pinned fork, fix loop, and
+findings log.
+
+Package exported STL(s) into a slicer-ready `.3mf` with `.venv/bin/python3 scripts/three_mf.py` —
+it embeds printer/nozzle-type config from `data/printer-profile.md`, project process overrides
+(`--process-settings`), per-filament arrays for every slot, and both Brass (`_BRASS`) and Hardened
+Steel (`_HS`) nozzle parameters.
 
 ## Ground Rules
 

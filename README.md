@@ -1,26 +1,46 @@
 # 3D Printing Assistant
 
-Turns Claude Code (or any supported local AI CLI, or your own API key) into a local team of 3D
-modeling and printing specialist subagents, plus a web UI for driving them without a terminal.
-Describe an idea in plain language, and it builds a Forma model, exports a printable STL, and
-walks you through slicing and print troubleshooting. See `AGENTS.md` for the team roster, data
-conventions, and the full workflow-command list. (`CLAUDE.md` is a symlink to `AGENTS.md`, kept
-so Claude Code finds it under either name.)
+Turns Claude Code (or any AI coding CLI that reads `AGENTS.md` / `CLAUDE.md`, such as Antigravity `agy`, `pi`, or Cursor) into a local team of 3D-modelling and printing specialist agents. Describe what you need in plain language — or share caliper measurements, reference photos, or slicer project `.3mf` files — and the team designs the parametric model in **Forma**, verifies printability and clearances, packages slicer-ready `.3mf` files, and helps troubleshoot physical prints.
 
-Nothing leaves your machine unless you explicitly ask it to fetch live data (e.g. a map lookup).
+Nothing leaves your machine unless you explicitly ask for live data (for example, an OpenStreetMap lookup via `/map`).
+
+## Ways of Working
+
+```text
+Plain-language idea / caliper measurements / photo
+  │
+  ▼  design-interpreter
+Design brief (dimensions, tolerances, constraints)
+  │
+  ▼  cad-operator  ──▶  models/<name>.forma + models/<name>.stl
+Parametric Forma-Pipe CAD + clearance() + strict watertight mesh checks
+  │
+  ├─▶  scripts.print_check  ──▶  .preview.png + .heatmap.png + report
+  │    4-view studio renders + DFM checks tailored to data/printer-profile.md
+  │
+  ├─▶  scripts/three_mf.py  ──▶  models/<name>.3mf
+  │    Native slicer project archive with printer/nozzle type, project process
+  │    overrides, per-filament arrays, and Brass + Hardened Steel nozzle options
+  │
+  ▼  print-prep-specialist / print-troubleshooter
+Slicer profile tuning, test-fit iteration, and photo/3MF failure diagnosis
+```
+
+1. **Describe or iterate in plain language:** Your AI session acts as coordinator across four specialists defined in [`.claude/agents/`](.claude/agents/) (`design-interpreter`, `cad-operator`, `print-prep-specialist`, `print-troubleshooter`) plus the workflow commands listed in [`AGENTS.md`](AGENTS.md).
+2. **Parametric CAD & strict mesh checks (`Forma`):** `cad-operator` authors `Forma-Pipe` scripts in `models/<name>.forma` with explicit `clearance()` checks between moving or fitting parts, and exports strict watertight STLs (`forma eval --strict --critique`). Multi-part assemblies export together via `--scene` as well as per-part STLs.
+3. **Automated DFM checks & renders:** After every STL export, run `.venv/bin/python3 -m scripts.print_check <stl>` (passing `--material PETG` etc. when overriding your default). It invokes `forma render` and `forma-print check` against `data/printer-profile.md`, producing `<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language printability report.
+4. **Self-contained `.3mf` project packaging:** Run `.venv/bin/python3 scripts/three_mf.py` (backed by `scripts/slicer_settings.py`) to package one or more STLs into a BambuStudio / Anycubic Slicer Next-compatible `.3mf` archive. Every exported `.3mf` embeds:
+   - Your printer, build volume, nozzle diameter, and **nozzle type** (`brass` vs `hardened_steel`) from `data/printer-profile.md` (matching local Anycubic Slicer Next presets when present).
+   - Project-specific process settings (`--process-settings`, tracked via `different_settings_to_system`).
+   - Per-filament settings for every slot in both single-filament and multi-filament projects (colour, density, flow ratio, volumetric cap, bed temp, fans, pressure advance, retraction, flush matrix).
+   - Both **Brass (`_BRASS`)** and **Hardened Steel (`_HS`)** nozzle temperature and fan options on every filament slot.
+5. **Real-world calibration & troubleshooting loop:** Feed caliper measurements, photos of printed parts, or saved slicer `.3mf` files back into the conversation — the team tightens tolerances directly in the `.forma` parameters or diagnoses extruder/slicer mismatches from the embedded project settings.
 
 ## Requirements
 
 - **Python 3.9+**
-- **Rust (`cargo`) + [`just`](https://just.systems/)** — builds and installs our pinned Forma fork
-  (`forma` for headless 3D modelling and studio preview PNGs, plus `forma-print` for automated
-  print-readiness checks). Run `just forma-install` (also invoked automatically by `setup.sh`).
-  See `docs/forma.md`.
-- **One of the following** to actually run the agents:
-  - A local AI CLI on your PATH: [Claude Code](https://claude.com/claude-code), `pi`, `agy`
-    (Antigravity), or `cursor-agent`.
-  - Or no CLI at all — configure an Anthropic or OpenAI-compatible API key directly in the web
-    UI's settings panel instead (see below).
+- **Rust (`cargo`) + [`just`](https://just.systems/)** — builds and installs the pinned Forma fork (`forma` for headless 3D modelling and studio preview PNGs, plus `forma-print` for automated print-readiness checks). See [`docs/forma.md`](docs/forma.md).
+- **A local AI coding CLI** on your `PATH` that reads `AGENTS.md` / `CLAUDE.md` (e.g. [Claude Code](https://claude.com/claude-code), `agy`, `pi`, or `cursor-agent`).
 
 ## Quickstart
 
@@ -30,31 +50,29 @@ cd 3d-printing-assistant
 ./setup.sh
 ```
 
-`setup.sh` creates a local `.venv/`, installs the Python dependencies, installs/checks Forma and a
-local AI CLI (reporting what it finds either way), and creates your real `data/` files from the
-tracked `.example.*` templates.
+`setup.sh` creates `.venv/`, installs Python dependencies from `requirements.txt`, checks or installs the pinned Forma binaries into `.tools/forma/bin/`, detects installed AI CLIs, and creates your gitignored `data/` files from `data/*.example.*`.
 
-Then either:
-- **Use Claude Code directly** — open this repo in Claude Code and use `/new-model` and the
-  other workflow commands listed in `AGENTS.md`.
-- **Use the web UI** — `.venv/bin/python3 scripts/webapp.py`, then open the printed
-  `http://127.0.0.1:8799/?token=...` URL. Pick an agent from the dropdown at the top (any
-  detected local CLI, or an API backend you've configured via the gear icon) and pick a feature
-  from the sidebar.
+1. **Set up your printer profile:** Edit `data/printer-profile.md` directly (see [`data/README.md`](data/README.md) for all fields: `Printer`, `Build volume`, `Nozzle size`, `Nozzle type`, `Materials on hand`, `Slicer`, `Notes`), or ask your AI agent to set it up for you. `data/projects.json` is maintained automatically as you work through models.
+2. **Start designing:** Open the repository in Claude Code (or your preferred AI CLI) and run `/new-model`, `/bin-tray`, `/lithophane`, `/painter`, or any command in [`AGENTS.md`](AGENTS.md).
+3. **Standalone script utilities:**
+   - Check print readiness & render previews: `.venv/bin/python3 -m scripts.print_check models/<name>.stl`
+   - Package STLs into a `.3mf` with embedded slicer/filament/nozzle settings:
+     `.venv/bin/python3 scripts/three_mf.py models/<name>.3mf --stl models/<name>.stl --material PETG`
 
-**Set up your printer profile** — the web UI's printer-profile pill (top right) manages one or
-more named profiles; picking one from the dropdown makes it the active profile every agent
-reads. If you're not using the web UI, `setup.sh` also created `data/printer-profile.md` from a
-template with placeholder values — edit it directly (see `data/README.md` for the fields), or
-ask Claude Code "help me set up my printer profile" and it'll ask you for each value and write
-the file itself. `data/projects.json` (your model log) works the same way and needs no setup —
-agents append to it as you build things.
+## Development & Quality Checks
+
+Run tests and code-quality checks via `just`:
+
+- `just preflight` — runs `ruff` linting, the `pytest` suite, and enforces `CRAP <= 30` across all functions in `scripts/`.
+- `just mutation` — runs `mutmut` mutation testing against `scripts/print_check/` and fails if any mutant survives.
+- `just forma-install` / `just forma-dev` / `just forma-test` — manages and tests our pinned Forma fork (`docs/forma.md`).
+
+For repo-modifying changes, isolate work in a git worktree under `.worktrees/` before merging cleanly into `main`.
 
 ## Windows
 
-Run `setup.sh` and the rest of this workflow under WSL — that's the same environment Claude Code
-itself typically runs in on Windows.
+Run `setup.sh` and the workflow under WSL — the same environment Claude Code typically uses on Windows.
 
-## License
+## Licence
 
 MIT — see `LICENSE`.

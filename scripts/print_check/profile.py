@@ -99,7 +99,7 @@ def load_print_target(md_path: Path, material_override: Optional[str] = None) ->
     if not md_path.exists():
         raise PrinterProfileError(
             f"Printer profile not found at {md_path}. "
-            "Please set up a printer profile in the web UI or data/printer-profile.md."
+            "Please set up a printer profile in data/printer-profile.md (see data/README.md)."
         )
 
     fields = _parse_fields(md_path.read_text())
