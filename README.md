@@ -65,7 +65,7 @@ Run tests and code-quality checks via `just`:
 
 - `just preflight` — runs `ruff` linting, the `pytest` suite, and enforces `CRAP <= 30` across all functions in `scripts/`.
 - `just mutation` — runs `mutmut` mutation testing against `scripts/print_check/` and fails if any mutant survives.
-- `just forma-install` / `just forma-dev` / `just forma-test` — manages and tests our pinned Forma fork (`docs/forma.md`).
+- `just forma-install` / `just forma-dev` / `just forma-test` / `just forma-fetch` — manages, builds, tests, and syncs upstream `wrong-nebula/forma` into our pinned Forma fork (`docs/forma.md`).
 
 For repo-modifying changes, isolate work in a git worktree under `.worktrees/` before merging cleanly into `main`.
 

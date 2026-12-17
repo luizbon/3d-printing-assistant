@@ -14,6 +14,19 @@ We use our configured fork of `wrong-nebula/forma` (pinned via `forma_repo` and 
 - **`assistant`:** integration branch collecting all local fixes; **`justfile` always pins a commit
   on `assistant`** via `forma_rev`
 
+## Syncing Upstream
+
+To pull new commits from upstream `wrong-nebula/forma` into your local Forma checkout (`FORMA_SRC`,
+defaulting to `../forma`):
+
+1. Run `just forma-fetch` — clones the fork if missing, configures `upstream`, fetches
+   `wrong-nebula/forma` and `origin`, and lists incoming commits against local `main` and
+   `assistant`.
+2. Run `just forma-fetch --sync-main` — fast-forwards local `main` to `upstream/main` (refusing to
+   overwrite uncommitted changes or diverged history).
+3. Merge or rebase `main` into `assistant` inside your Forma checkout, verify with
+   `just forma-test` and `just forma-dev`, then update `forma_rev` and run `just forma-install`.
+
 ## Fix-Immediately Loop
 
 1. Create a topic branch off `main` in your local Forma checkout and implement the fix with Rust tests.

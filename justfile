@@ -1,4 +1,5 @@
 forma_repo := "https://github.com/luizbon/forma"
+forma_upstream := "https://github.com/wrong-nebula/forma"
 forma_rev := "02da1b20ae3a89521a819baa3bc4faa84aaf19d6"
 forma_src := env_var_or_default("FORMA_SRC", "../forma")
 
@@ -14,6 +15,10 @@ forma-dev:
 # Run forma-print Rust tests in the local fork
 forma-test:
     cargo test -p forma-print --manifest-path {{forma_src}}/Cargo.toml
+
+# Fetch upstream wrong-nebula/forma into the local fork checkout (pass --sync-main to ff-only main)
+forma-fetch *args:
+    .venv/bin/python3 scripts/forma_upstream.py --src {{forma_src}} --origin {{forma_repo}} --upstream {{forma_upstream}} {{args}}
 
 # Lint Python sources and tests
 lint:
