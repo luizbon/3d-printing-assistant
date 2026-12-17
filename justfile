@@ -9,12 +9,12 @@ forma-install:
 
 # Build local fork binaries for immediate testing (set FORMA_BIN_DIR as printed)
 forma-dev:
-    cargo build --release -p forma-cli -p forma-print --manifest-path {{forma_src}}/Cargo.toml
+    cargo build --release -p sculta-cli -p sculta-print --manifest-path {{forma_src}}/Cargo.toml
     @echo "export FORMA_BIN_DIR={{forma_src}}/target/release"
 
-# Run forma-print Rust tests in the local fork
+# Run sculta-print Rust tests in the local fork
 forma-test:
-    cargo test -p forma-print --manifest-path {{forma_src}}/Cargo.toml
+    cargo test -p sculta-print --manifest-path {{forma_src}}/Cargo.toml
 
 # Fetch upstream wrong-nebula/forma into the local fork checkout (pass --sync-main to ff-only main)
 forma-fetch *args:

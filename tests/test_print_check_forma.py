@@ -41,16 +41,29 @@ def test_toolchain_locate_priority(tmp_path, monkeypatch):
         lambda name: (which_calls.append(name) or (f"/usr/local/bin/{name}" if name == "forma-print" else None)),
     )
     tc_which = FormaToolchain.locate(env={}, repo_root=tmp_path / "empty")
-    assert which_calls == ["forma", "forma-print"]
+    assert which_calls == ["sculta", "forma", "sculta-print", "forma-print"]
     assert tc_which.forma_bin is None
     assert tc_which.forma_print_bin == Path("/usr/local/bin/forma-print")
     assert tc_which.available is False
 
+    # sculta / sculta-print take precedence over legacy forma / forma-print
+    _make_exec(tools_dir / "sculta")
+    _make_exec(tools_dir / "sculta-print")
     monkeypatch.setattr("shutil.which", lambda _name: None)
     tc_repo = FormaToolchain.locate(env={}, repo_root=repo_dir)
-    assert tc_repo.forma_bin == tools_dir / "forma"
-    assert tc_repo.forma_print_bin == tools_dir / "forma-print"
+    assert tc_repo.forma_bin == tools_dir / "sculta"
+    assert tc_repo.forma_print_bin == tools_dir / "sculta-print"
 
+    which_sculta: list[str] = []
+    monkeypatch.setattr(
+        "shutil.which",
+        lambda name: (which_sculta.append(name) or (f"/usr/local/bin/{name}" if name == "sculta" else None)),
+    )
+    tc_which_sculta = FormaToolchain.locate(env={}, repo_root=tmp_path / "empty")
+    assert which_sculta == ["sculta", "sculta-print", "forma-print"]
+    assert tc_which_sculta.forma_bin == Path("/usr/local/bin/sculta")
+
+    monkeypatch.setattr("shutil.which", lambda _name: None)
     tc_missing = FormaToolchain.locate(env={}, repo_root=tmp_path / "empty")
     assert tc_missing.available is False
     assert tc_missing.forma_bin is None
@@ -91,6 +104,10 @@ def test_runner_render_writes_escaped_script_and_cleans_up(tmp_path):
     runner.render(stl, out_png, view="iso", size=256)
     assert seen["cmd"][seen["cmd"].index("--view") + 1] == "iso"
     assert seen["cmd"][seen["cmd"].index("--size") + 1] == "256"
+
+    sculta_tc = FormaToolchain(forma_bin=Path("/bin/sculta"), forma_print_bin=Path("/bin/sculta-print"))
+    FormaRunner(sculta_tc, run=fake_run).render(stl, out_png)
+    assert seen["cmd"][-1].endswith(".sculta")
 
 
 def test_runner_render_rejects_unsafe_paths_and_errors(tmp_path):

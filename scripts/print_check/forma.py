@@ -20,13 +20,17 @@ class FormaError(RuntimeError):
     """Raised when a Forma subprocess fails or returns invalid output."""
 
 
-def _find_bin(name: str, search_dirs: list[Path]) -> Optional[Path]:
+def _find_bin(names: tuple[str, ...], search_dirs: list[Path]) -> Optional[Path]:
     for directory in search_dirs:
-        candidate = directory / name
-        if candidate.is_file() and os.access(candidate, os.X_OK):
-            return candidate
-    found = shutil.which(name)
-    return Path(found) if found else None
+        for name in names:
+            candidate = directory / name
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return candidate
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return Path(found)
+    return None
 
 
 @dataclass(frozen=True)
@@ -55,8 +59,8 @@ class FormaToolchain:
         if repo_root is not None:
             dirs.append(repo_root / ".tools" / "forma" / "bin")
         return cls(
-            forma_bin=_find_bin("forma", dirs),
-            forma_print_bin=_find_bin("forma-print", dirs),
+            forma_bin=_find_bin(("sculta", "forma"), dirs),
+            forma_print_bin=_find_bin(("sculta-print", "forma-print"), dirs),
         )
 
 
@@ -90,8 +94,9 @@ class FormaRunner:
             raise FormaError("`forma` binary not found")
         script = _safe_load_script(stl)
         stl_dir = str(stl.resolve().parent)
+        script_name = "render.sculta" if self.toolchain.forma_bin.name == "sculta" else "render.forma"
         with tempfile.TemporaryDirectory() as tmp_dir:
-            tmp_path = Path(tmp_dir) / "render.forma"
+            tmp_path = Path(tmp_dir) / script_name
             tmp_path.write_text(script)
             cmd = [
                 str(self.toolchain.forma_bin),
