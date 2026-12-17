@@ -1,11 +1,11 @@
 forma_repo := "https://github.com/luizbon/forma"
 forma_upstream := "https://github.com/wrong-nebula/forma"
-forma_rev := "02da1b20ae3a89521a819baa3bc4faa84aaf19d6"
+forma_rev := "5911af8f5ee77b0af65a5c1be20ffef4081d4109"
 forma_src := env_var_or_default("FORMA_SRC", "../forma")
 
-# Install pinned Forma binaries from our fork into .tools/forma
+# Install pinned Sculta/Forma binaries from our fork into .tools/forma
 forma-install:
-    cargo install --locked --git {{forma_repo}} --rev {{forma_rev}} --root .tools/forma forma-cli forma-print
+    cargo install --locked --git {{forma_repo}} --rev {{forma_rev}} --root .tools/forma sculta-cli sculta-print
 
 # Build local fork binaries for immediate testing (set FORMA_BIN_DIR as printed)
 forma-dev:

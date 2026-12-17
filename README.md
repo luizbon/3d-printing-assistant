@@ -27,8 +27,8 @@ Slicer profile tuning, test-fit iteration, and photo/3MF failure diagnosis
 ```
 
 1. **Describe or iterate in plain language:** Your AI session acts as coordinator across four specialists defined in [`.claude/agents/`](.claude/agents/) (`design-interpreter`, `cad-operator`, `print-prep-specialist`, `print-troubleshooter`) plus the workflow commands listed in [`AGENTS.md`](AGENTS.md).
-2. **Parametric CAD & strict mesh checks (`Forma`):** `cad-operator` authors `Forma-Pipe` scripts in `models/<name>.forma` with explicit `clearance()` checks between moving or fitting parts, and exports strict watertight STLs (`forma eval --strict --critique`). Multi-part assemblies export together via `--scene` as well as per-part STLs.
-3. **Automated DFM checks & renders:** After every STL export, run `.venv/bin/python3 -m scripts.print_check <stl>` (passing `--material PETG` etc. when overriding your default). It invokes `forma render` and `forma-print check` against `data/printer-profile.md`, producing `<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language printability report.
+2. **Parametric CAD & strict mesh checks (`Sculta` / `Forma`):** `cad-operator` authors parametric scripts in `models/<name>.forma` with explicit `clearance()` checks between moving or fitting parts, and exports strict watertight STLs (`sculta eval --strict --critique`). Multi-part assemblies export together via `--scene` as well as per-part STLs.
+3. **Automated DFM checks & renders:** After every STL export, run `.venv/bin/python3 -m scripts.print_check <stl>` (passing `--material PETG` etc. when overriding your default). It invokes `sculta render` and `sculta-print check` (with fallback to legacy `forma` / `forma-print`) against `data/printer-profile.md`, producing `<stem>.preview.png`, `<stem>.heatmap.png`, and a plain-language printability report.
 4. **Self-contained `.3mf` project packaging:** Run `.venv/bin/python3 scripts/three_mf.py` (backed by `scripts/slicer_settings.py`) to package one or more STLs into a BambuStudio / Anycubic Slicer Next-compatible `.3mf` archive. Every exported `.3mf` embeds:
    - Your printer, build volume, nozzle diameter, and **nozzle type** (`brass` vs `hardened_steel`) from `data/printer-profile.md` (matching local Anycubic Slicer Next presets when present).
    - Project-specific process settings (`--process-settings`, tracked via `different_settings_to_system`).
@@ -39,7 +39,7 @@ Slicer profile tuning, test-fit iteration, and photo/3MF failure diagnosis
 ## Requirements
 
 - **Python 3.9+**
-- **Rust (`cargo`) + [`just`](https://just.systems/)** — builds and installs the pinned Forma fork (`forma` for headless 3D modelling and studio preview PNGs, plus `forma-print` for automated print-readiness checks). See [`docs/forma.md`](docs/forma.md).
+- **Rust (`cargo`) + [`just`](https://just.systems/)** — builds and installs the pinned Sculta/Forma fork (`sculta` for headless 3D modelling and studio preview PNGs, plus `sculta-print` for automated print-readiness checks). See [`docs/forma.md`](docs/forma.md).
 - **A local AI coding CLI** on your `PATH` that reads `AGENTS.md` / `CLAUDE.md` (e.g. [Claude Code](https://claude.com/claude-code), `agy`, `pi`, or `cursor-agent`).
 
 ## Quickstart

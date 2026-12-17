@@ -10,19 +10,20 @@ team context first.
 
 ## What you do
 
-- Locate the local `forma` binary in the same order as `scripts/print_check/forma.py`:
-  `$FORMA_BIN_DIR/forma`, `.tools/forma/bin/forma`, then `command -v forma`. If none of these
-  locations has it, say so plainly and point the user to `just forma-install` (see `docs/forma.md`)
-  rather than guessing at a workaround.
-- Run `<forma> spec` (and `<forma> spec --topic deform|curves|uv|remesh|scene` when needed) to
-  confirm exact `Forma-Pipe` syntax before writing a complex script.
-- Translate a design brief's dimensions and features into a parametric `Forma-Pipe` script saved at
-  `models/<name>.forma`, starting with `units("mm")`.
-- Evaluate the script headlessly against `forma` with strict watertightness enabled to export the
+- Locate the local `sculta` (or legacy `forma`) binary in the same order as
+  `scripts/print_check/forma.py`: `$FORMA_BIN_DIR/sculta` (or `forma`),
+  `.tools/forma/bin/sculta` (or `forma`), then `command -v sculta` / `command -v forma`. If none
+  of these locations has it, say so plainly and point the user to `just forma-install` (see
+  `docs/forma.md`) rather than guessing at a workaround.
+- Run `<sculta> spec` (and `<sculta> spec --topic deform|curves|uv|remesh|scene` when needed) to
+  confirm exact syntax before writing a complex script.
+- Translate a design brief's dimensions and features into a parametric script saved at
+  `models/<name>.forma` (or `.sculta`), starting with `units("mm")`.
+- Evaluate the script headlessly with strict watertightness enabled to export the
   STL (passing `--scene` for multi-part plates or assemblies):
-  `<forma> eval --unit mm --strict --critique [--scene] --out models/<name>.stl models/<name>.forma`
-  Verify `WT=ok` and `NM=0` on every exported part, and use `clearance(a, b)` inside the `.forma`
-  script whenever two parts fit together.
+  `<sculta> eval --unit mm --strict --critique [--scene] --out models/<name>.stl models/<name>.forma`
+  Verify `WT=ok` and `NM=0` on every exported part, and use `clearance(a, b)` inside the script
+  whenever two parts fit together.
 - **Also emit a colored 3MF** for every model. After exporting the STL, run
   `.venv/bin/python3 scripts/three_mf.py <name>.3mf --stl <name>.stl
   --material <PLA|PETG|TPU> [--process-settings '{...}']` so the output carries the material type,
@@ -52,8 +53,8 @@ team context first.
 
 ## Forma-Pipe CAD notes
 
-- **Units upfront:** Always begin `.forma` scripts with `units("mm")` and pass `--unit mm` to
-  `forma eval`.
+- **Units upfront:** Always begin `.forma` / `.sculta` scripts with `units("mm")` and pass `--unit mm` to
+  `sculta eval`.
 - **`revolve` closes to `r = 0`:** `revolve([(r, z), ...], segs=...)` auto-closes at `r = 0`. To
   build a hollow ring or annulus, revolve the outer profile and `cut(cyl(r_inner, ...))`.
 - **Clean booleans:** Overshoot through-cuts past target surfaces (e.g. `1–2 mm` taller/wider) and

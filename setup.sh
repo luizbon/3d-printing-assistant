@@ -33,26 +33,32 @@ echo "  .venv/bin/python3 -m scripts.print_check models/<name>.stl"
 echo "  .venv/bin/python3 scripts/three_mf.py models/<name>.3mf --stl models/<name>.stl"
 echo
 
-# --- Forma detection & installation -----------------------------------------
-echo "Checking for Forma (forma + forma-print) ..."
+# --- Forma / Sculta detection & installation --------------------------------
+echo "Checking for Sculta/Forma (sculta/forma + sculta-print/forma-print) ..."
 FORMA_CMD=""
-if [ -n "${FORMA_BIN_DIR:-}" ] && [ -x "${FORMA_BIN_DIR}/forma" ]; then
+if [ -n "${FORMA_BIN_DIR:-}" ] && [ -x "${FORMA_BIN_DIR}/sculta" ]; then
+  FORMA_CMD="${FORMA_BIN_DIR}/sculta"
+elif [ -n "${FORMA_BIN_DIR:-}" ] && [ -x "${FORMA_BIN_DIR}/forma" ]; then
   FORMA_CMD="${FORMA_BIN_DIR}/forma"
+elif [ -x ".tools/forma/bin/sculta" ]; then
+  FORMA_CMD=".tools/forma/bin/sculta"
 elif [ -x ".tools/forma/bin/forma" ]; then
   FORMA_CMD=".tools/forma/bin/forma"
+elif command -v sculta >/dev/null 2>&1; then
+  FORMA_CMD="$(command -v sculta)"
 elif command -v forma >/dev/null 2>&1; then
   FORMA_CMD="$(command -v forma)"
 fi
 
 if [ -n "$FORMA_CMD" ]; then
-  echo "Found Forma: $FORMA_CMD"
+  echo "Found CAD engine: $FORMA_CMD"
 elif command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
-  echo "Installing pinned Forma binaries via just forma-install ..."
+  echo "Installing pinned Sculta/Forma binaries via just forma-install ..."
   if ! just forma-install; then
-    echo "Warning: 'just forma-install' failed — cad-operator and print checks need Forma until resolved."
+    echo "Warning: 'just forma-install' failed — cad-operator and print checks need Sculta/Forma until resolved."
   fi
 else
-  echo "Forma not found, and cargo or just is missing."
+  echo "Sculta/Forma not found, and cargo or just is missing."
   echo "Install Rust (https://rustup.rs) and just, then run: just forma-install"
 fi
 echo
@@ -75,10 +81,10 @@ else
 fi
 echo
 
-# --- Verify Forma print-check binary ----------------------------------------
-if [ ! -x ".tools/forma/bin/forma-print" ] && ! command -v forma-print >/dev/null 2>&1; then
+# --- Verify Sculta/Forma print-check binary ---------------------------------
+if [ ! -x ".tools/forma/bin/sculta-print" ] && [ ! -x ".tools/forma/bin/forma-print" ] && ! command -v sculta-print >/dev/null 2>&1 && ! command -v forma-print >/dev/null 2>&1; then
   if command -v cargo >/dev/null 2>&1 && command -v just >/dev/null 2>&1; then
-    echo "Installing forma-print via just forma-install ..."
+    echo "Installing sculta-print via just forma-install ..."
     if ! just forma-install; then
       echo "Warning: 'just forma-install' failed — previews and print checks will be skipped until resolved."
     fi

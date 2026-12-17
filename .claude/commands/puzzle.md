@@ -29,7 +29,7 @@ Turn an existing model into a stacking puzzle by cutting it into horizontal laye
    to do the following, since this is a mesh/boolean starting point rather than a plain design
    brief:
    - Load the STL into Forma (`load("path.stl")` with `--allow-import-dir`) and read the
-     model's bounding-box height from `forma eval --unit mm --json`.
+     model's bounding-box height from `sculta eval --unit mm --json` (or `forma eval`).
    - Compute the slice planes: if the user gave a slice count, divide the bounding-box height
      evenly into that many layers; if the user gave a target layer thickness, the slice count is
      the bounding-box height divided by that thickness (round to the nearest whole layer).

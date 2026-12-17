@@ -1,8 +1,10 @@
-# Forma Integration & Fork Workflow
+# Sculta / Forma Integration & Fork Workflow
 
 We use our configured fork of `wrong-nebula/forma` (pinned via `forma_repo` and `forma_rev` in
-`justfile`) as our headless 3D CAD modelling engine (`forma eval`), 4-view studio preview renderer
-(`forma render`), and print-readiness DFM checker (`forma-print check`).
+`justfile`; upstream rebranded from `forma` to `sculta`) as our headless 3D CAD modelling engine
+(`sculta eval`), 4-view studio preview renderer (`sculta render`), and print-readiness DFM checker
+(`sculta-print check`). `scripts/print_check/forma.py` prefers `sculta` / `sculta-print` and falls
+back to legacy `forma` / `forma-print`.
 
 ## Fork & Branch Model
 
@@ -40,9 +42,9 @@ defaulting to `../forma`):
 
 ## Licence Boundary
 
-Forma is licensed under **GPL-3.0-or-later**, while this repository is **MIT**. Both `forma` and
-`forma-print` are invoked strictly as external subprocesses on CLI arguments and JSON stdout. Never
-vendor Forma source code or link Forma crates into Python extensions here.
+Sculta/Forma is licensed under **GPL-3.0-or-later**, while this repository is **MIT**. Both `sculta`
+(`forma`) and `sculta-print` (`forma-print`) are invoked strictly as external subprocesses on CLI
+arguments and JSON stdout. Never vendor their source code or link their crates into Python extensions here.
 
 ## Findings Log
 
@@ -51,3 +53,4 @@ vendor Forma source code or link Forma crates into Python extensions here.
 | 2026-12-04 | Custom printers not yet in upstream `forma-print` printer profiles | Add new printer specs with aliases and Rust unit tests on topic branches off `main` in the Forma fork for upstream PR candidacy | `02da1b20` |
 | 2026-12-04 | Trimesh-centred STLs keep negative-Z placement (e.g. `z = -10`) in `forma-print` stats | Note only — `forma-print` evaluates meshes in their exported coordinates; bed-contact stats reflect Forma's own placement | — |
 | 2026-12-04 | `forma-print` models TPU only as 95A, while `data/printer-profile.md` may list stiffer TPU grades (e.g. `TPU <grade>` other than `TPU 95A`) | `scripts/print_check/profile.py` maps `TPU*` to `TPU` and emits a plain-language stiffness warning | — |
+| 2026-12-18 | Upstream `wrong-nebula/forma` rebranded crates/binaries to `sculta` / `sculta-print` (`0.4.8-dev` / `0.4.2`) | Synced `main` (`bdf8553`) into `assistant` (`5911af8`), updated `justfile`/`setup.sh`/docs, and added `sculta` + `forma` fallback in `scripts/print_check/forma.py` | `5911af8f` |
